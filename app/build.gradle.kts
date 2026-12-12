@@ -85,7 +85,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20260814")
 
     // Emulator smoke test (see .github/workflows/emulator.yml)
     androidTestImplementation(platform("androidx.compose:compose-bom:2025.02.00"))
