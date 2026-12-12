@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Dialer</string>
+    <string name="recording_call">Recording call</string>
+    <string name="call_recording_channel">Call recording</string>
+    <string name="update_available_fmt">Dialer %1$s is available</string>
+    <string name="update_tap">Tap to update</string>
+    <string name="update_action">Update</string>
+    <string name="skip_action">Skip</string>
+    <string name="incoming_call">Incoming call</string>
+    <string name="ongoing_call">Ongoing call</string>
+    <string name="decline">Decline</string>
+    <string name="answer">Answer</string>
+    <string name="hang_up">Hang up</string>
+    <string name="speaker">Speaker</string>
+    <string name="mute">Mute</string>
+    <string name="missed_call">Missed call</string>
+    <string name="missed_calls_channel">Missed calls</string>
+    <string name="call_back">Call back</string>
+    <string name="message">Message</string>
+    <string name="private_number">Private number</string>
+    <string name="sim_label">SIM %1$d · %2$s</string>
+    <string name="sms_failed">Couldn\'t send the message.</string>
+    <string name="updates_channel">App updates</string>
+    <string name="incoming_channel">Incoming calls</string>
+    <string name="ongoing_channel">Ongoing calls</string>
+</resources>

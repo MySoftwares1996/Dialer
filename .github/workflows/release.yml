@@ -43,6 +43,14 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -75,6 +83,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        working-directory: android
         run: >
           ./gradlew testDebugUnitTest assembleRelease bundleRelease
           -PversionName=${{ steps.v.outputs.name }}
@@ -86,8 +95,8 @@ jobs:
         run: |
           mkdir -p dist
           APK="dist/Dialer-${{ steps.v.outputs.name }}.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$APK"
-          cp app/build/outputs/bundle/release/app-release.aab "dist/Dialer-${{ steps.v.outputs.name }}.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK"
+          cp android/app/build/outputs/bundle/release/app-release.aab "dist/Dialer-${{ steps.v.outputs.name }}.aab"
           (cd dist && sha256sum "$(basename "$APK")" > "$(basename "$APK").sha256")
           "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK" | head -3
           ls -l dist

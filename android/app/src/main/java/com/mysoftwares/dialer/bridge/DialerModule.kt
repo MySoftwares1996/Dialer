@@ -1,0 +1,365 @@
+package com.mysoftwares.dialer.bridge
+
+import android.Manifest
+import android.app.Activity
+import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.net.Uri
+import android.os.Build
+import android.provider.ContactsContract
+import android.provider.Settings
+import android.view.HapticFeedbackConstants
+import androidx.core.content.FileProvider
+import com.facebook.react.bridge.BaseActivityEventListener
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+import com.mysoftwares.dialer.BuildConfig
+import com.mysoftwares.dialer.call.CallManager
+import com.mysoftwares.dialer.call.Dialing
+import com.mysoftwares.dialer.call.InCallActivity
+import com.mysoftwares.dialer.data.BlockedNumbers
+import com.mysoftwares.dialer.data.ContactDetails
+import com.mysoftwares.dialer.data.Repository
+import com.mysoftwares.dialer.data.NumberTools
+import com.mysoftwares.dialer.data.Sims
+import com.mysoftwares.dialer.data.has
+import com.mysoftwares.dialer.diag.CrashLog
+import com.mysoftwares.dialer.recording.CallRecorder
+import com.mysoftwares.dialer.recording.RecordingRetention
+import com.mysoftwares.dialer.recording.RecordingService
+import com.mysoftwares.dialer.update.UpdateInfo
+import com.mysoftwares.dialer.update.UpdateManager
+import com.mysoftwares.dialer.update.UpdateScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * The single native module ("Dialer"). JavaScript owns the screens; everything that needs Android
+ * (Telecom, contacts, call log, installs, files) lives behind these methods. Collections are returned
+ * as JSON strings and live call state is pushed through [BridgeEvents].
+ */
+class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJavaModule(rc) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var rolePromise: Promise? = null
+    private var tone: ToneGenerator? = null
+
+    private val activityListener = object : BaseActivityEventListener() {
+        override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+            if (requestCode == REQ_ROLE) {
+                rolePromise?.resolve(isDefault())
+                rolePromise = null
+            }
+        }
+    }
+
+    init {
+        rc.addActivityEventListener(activityListener)
+        BridgeEvents.attach(rc)
+    }
+
+    override fun getName() = "Dialer"
+
+    private fun isDefault() =
+        runCatching { rc.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_DIALER) }.getOrDefault(false)
+
+    private fun launch(promise: Promise, block: suspend () -> Any?) {
+        scope.launch {
+            try { promise.resolve(block()) } catch (e: Exception) { promise.reject("E_DIALER", e.message ?: e.javaClass.simpleName, e) }
+        }
+    }
+
+    private fun sync(promise: Promise, block: () -> Any?) {
+        try { promise.resolve(block()) } catch (e: Exception) { promise.reject("E_DIALER", e.message ?: e.javaClass.simpleName, e) }
+    }
+
+    private fun start(intent: Intent) {
+        try { rc.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) { }
+    }
+
+    private fun fileUri(f: File): Uri = FileProvider.getUriForFile(rc, "${rc.packageName}.files", f)
+
+    private fun share(uri: Uri, mime: String) = start(
+        Intent.createChooser(
+            Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null,
+        )
+    )
+
+    // ---------------------------------------------------------------- data
+
+    @ReactMethod fun getRecents(promise: Promise) = launch(promise) {
+        val a = JSONArray()
+        Repository.recents(rc).forEach {
+            a.put(
+                JSONObject().put("id", it.id.toDouble()).put("number", it.number).put("name", it.name ?: JSONObject.NULL)
+                    .put("type", it.type).put("date", it.date.toDouble()).put("durationSec", it.durationSec.toDouble())
+            )
+        }
+        a.toString()
+    }
+
+    @ReactMethod fun getContacts(promise: Promise) = launch(promise) {
+        val a = JSONArray()
+        Repository.contacts(rc).forEach {
+            a.put(
+                JSONObject().put("id", it.id.toDouble()).put("name", it.name).put("number", it.number).put("starred", it.starred)
+                    .put("contactId", it.contactId.toDouble()).put("photoUri", it.photoUri ?: JSONObject.NULL)
+            )
+        }
+        a.toString()
+    }
+
+    @ReactMethod fun getContactDetails(contactId: Double, promise: Promise) = launch(promise) {
+        val d: ContactDetails? = Repository.contactDetails(rc, contactId.toLong())
+        d?.let {
+            fun labeled(l: List<com.mysoftwares.dialer.data.LabeledValue>) =
+                JSONArray().apply { l.forEach { v -> put(JSONObject().put("label", v.label).put("value", v.value)) } }
+            JSONObject().put("contactId", it.contactId.toDouble()).put("name", it.name).put("company", it.company ?: JSONObject.NULL)
+                .put("photoUri", it.photoUri ?: JSONObject.NULL).put("starred", it.starred)
+                .put("phones", labeled(it.phones)).put("emails", labeled(it.emails)).toString()
+        }
+    }
+
+    /** Starts watching the call log and contacts; JS gets a "dataChanged" event on every change. */
+    @ReactMethod fun startWatchingData(promise: Promise) {
+        if (!watching) {
+            watching = true
+            scope.launch { Repository.changes(rc).collect { BridgeEvents.emit("dataChanged", null) } }
+        }
+        promise.resolve(true)
+    }
+
+    // ---------------------------------------------------------------- calls
+
+    @ReactMethod fun getSims(promise: Promise) = sync(promise) {
+        JSONArray().apply {
+            Sims.list(rc).forEach { put(JSONObject().put("id", it.id).put("label", it.label).put("number", it.number ?: JSONObject.NULL)) }
+        }.toString()
+    }
+
+    @ReactMethod fun placeCall(number: String, simId: String?, promise: Promise) = sync(promise) {
+        val handle = simId?.let { id -> Sims.list(rc).firstOrNull { it.id == id }?.handle }
+        Dialing.place(rc, number, handle)
+        true
+    }
+
+    @ReactMethod fun placeVoicemail(promise: Promise) = sync(promise) { Dialing.voicemail(rc); true }
+    @ReactMethod fun isEmergencyNumber(number: String, promise: Promise) = sync(promise) { Dialing.isEmergency(number) }
+
+    @ReactMethod fun getCallState(promise: Promise) = sync(promise) { BridgeEvents.callJson(CallManager.ui.value) }
+    @ReactMethod fun getCallAudio(promise: Promise) = sync(promise) { BridgeEvents.audioJson(CallManager.audio.value) }
+    @ReactMethod fun getEnded(promise: Promise) = sync(promise) { BridgeEvents.endedJson(CallManager.ended.value) }
+
+    @ReactMethod fun answer(promise: Promise) = sync(promise) { CallManager.answer(); true }
+    @ReactMethod fun hangUp(promise: Promise) = sync(promise) { CallManager.hangUp(); true }
+    @ReactMethod fun rejectWithMessage(text: String, promise: Promise) = sync(promise) { CallManager.rejectWithMessage(rc, text); true }
+    @ReactMethod fun toggleHold(promise: Promise) = sync(promise) { CallManager.toggleHold(); true }
+    @ReactMethod fun merge(promise: Promise) = sync(promise) { CallManager.merge(); true }
+    @ReactMethod fun swap(promise: Promise) = sync(promise) { CallManager.swap(); true }
+    @ReactMethod fun setMuted(muted: Boolean, promise: Promise) = sync(promise) { CallManager.setMuted(muted); true }
+    @ReactMethod fun setRoute(route: Int, promise: Promise) = sync(promise) { CallManager.setRoute(route); true }
+    @ReactMethod fun sendDtmf(digit: String, promise: Promise) = sync(promise) { digit.firstOrNull()?.let { CallManager.sendDtmf(it) }; true }
+    @ReactMethod fun splitParticipant(key: Int, promise: Promise) = sync(promise) { CallManager.splitParticipant(key); true }
+    @ReactMethod fun dropParticipant(key: Int, promise: Promise) = sync(promise) { CallManager.dropParticipant(key); true }
+    @ReactMethod fun clearEnded(promise: Promise) = sync(promise) { CallManager.clearEnded(); true }
+
+    @ReactMethod fun startRecording(label: String, promise: Promise) = sync(promise) { CallRecorder.start(rc, label); true }
+    @ReactMethod fun stopRecording(promise: Promise) = sync(promise) { CallRecorder.stop(); true }
+    @ReactMethod fun isRecording(promise: Promise) = sync(promise) { CallRecorder.isRecording.value }
+
+    @ReactMethod fun openInCall(promise: Promise) = sync(promise) {
+        start(Intent(rc, InCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)); true
+    }
+
+    @ReactMethod fun openKeypad(promise: Promise) = sync(promise) {
+        start(
+            Intent(rc, com.mysoftwares.dialer.MainActivity::class.java)
+                .putExtra(com.mysoftwares.dialer.MainActivity.EXTRA_TAB, com.mysoftwares.dialer.MainActivity.TAB_KEYPAD)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        ); true
+    }
+
+    @ReactMethod fun closeInCall(promise: Promise) = sync(promise) { currentActivity?.finish(); true }
+
+    // ---------------------------------------------------------------- system helpers
+
+    @ReactMethod fun isDefaultDialer(promise: Promise) = sync(promise) { isDefault() }
+
+    @ReactMethod fun requestDefaultDialer(promise: Promise) {
+        val rm = rc.getSystemService(RoleManager::class.java)
+        val act = currentActivity
+        when {
+            !rm.isRoleAvailable(RoleManager.ROLE_DIALER) -> promise.resolve(false)
+            rm.isRoleHeld(RoleManager.ROLE_DIALER) -> promise.resolve(true)
+            act == null -> promise.reject("E_DIALER", "No activity")
+            else -> {
+                rolePromise?.resolve(false)
+                rolePromise = promise
+                act.startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_DIALER), REQ_ROLE)
+            }
+        }
+    }
+
+    @ReactMethod fun addToContacts(number: String, promise: Promise) = sync(promise) { NumberTools.addToContacts(rc, number); true }
+    @ReactMethod fun sendSms(number: String, promise: Promise) = sync(promise) { NumberTools.sendMessage(rc, number); true }
+
+    @ReactMethod fun editContact(contactId: Double, promise: Promise) = sync(promise) {
+        start(Intent(Intent.ACTION_EDIT, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId.toLong()))); true
+    }
+
+    @ReactMethod fun openContact(contactId: Double, promise: Promise) = sync(promise) {
+        start(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId.toLong()))); true
+    }
+
+    @ReactMethod fun setStarred(contactId: Double, on: Boolean, promise: Promise) = sync(promise) {
+        runCatching {
+            rc.contentResolver.update(
+                ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId.toLong()),
+                ContentValues().apply { put(ContactsContract.Contacts.STARRED, if (on) 1 else 0) }, null, null,
+            ) > 0
+        }.getOrDefault(false)
+    }
+
+    @ReactMethod fun deleteCallLog(idsJson: String, promise: Promise) = sync(promise) {
+        val a = JSONArray(idsJson)
+        NumberTools.deleteFromHistory(rc, (0 until a.length()).map { a.getLong(it) })
+    }
+
+    @ReactMethod fun shareText(text: String, promise: Promise) = sync(promise) {
+        start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)); true
+    }
+
+    @ReactMethod fun shareCsv(csv: String, promise: Promise) = sync(promise) {
+        val f = File(File(rc.cacheDir, "exports").apply { mkdirs() }, "call-history.csv").apply { writeText(csv) }
+        share(fileUri(f), "text/csv"); true
+    }
+
+    @ReactMethod fun openSoundSettings(promise: Promise) = sync(promise) { start(Intent(Settings.ACTION_SOUND_SETTINGS)); true }
+    @ReactMethod fun openAppSettings(promise: Promise) = sync(promise) {
+        start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${rc.packageName}"))); true
+    }
+    @ReactMethod fun openUrl(url: String, promise: Promise) = sync(promise) { start(Intent(Intent.ACTION_VIEW, Uri.parse(url))); true }
+
+    @ReactMethod fun playTone(digit: String, promise: Promise) = sync(promise) {
+        val t = tone ?: runCatching { ToneGenerator(AudioManager.STREAM_DTMF, 70) }.getOrNull().also { tone = it }
+        val code = when (digit) {
+            "*" -> ToneGenerator.TONE_DTMF_S
+            "#" -> ToneGenerator.TONE_DTMF_P
+            else -> ToneGenerator.TONE_DTMF_0 + (digit.toIntOrNull() ?: 0)
+        }
+        t?.startTone(code, 120)
+        true
+    }
+
+    @ReactMethod fun haptic(promise: Promise) = sync(promise) {
+        currentActivity?.window?.decorView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); true
+    }
+
+    // ---------------------------------------------------------------- blocked numbers
+
+    @ReactMethod fun canBlockNumbers(promise: Promise) = sync(promise) { BlockedNumbers.available(rc) }
+
+    @ReactMethod fun getBlocked(promise: Promise) = sync(promise) {
+        JSONArray().apply { BlockedNumbers.list(rc).forEach { put(JSONObject().put("id", it.id.toDouble()).put("number", it.number)) } }.toString()
+    }
+
+    @ReactMethod fun blockNumber(number: String, promise: Promise) = sync(promise) { BlockedNumbers.block(rc, number) }
+    @ReactMethod fun unblockNumber(number: String, promise: Promise) = sync(promise) { BlockedNumbers.unblock(rc, number) }
+
+    // ---------------------------------------------------------------- preferences (same file the native side reads)
+
+    private fun prefs() = rc.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    @ReactMethod fun getPrefs(promise: Promise) = sync(promise) {
+        JSONObject().apply { prefs().all.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) } }.toString()
+    }
+
+    @ReactMethod fun setBoolPref(key: String, value: Boolean, promise: Promise) = sync(promise) { prefs().edit().putBoolean(key, value).apply(); true }
+    @ReactMethod fun setIntPref(key: String, value: Int, promise: Promise) = sync(promise) { prefs().edit().putInt(key, value).apply(); true }
+    @ReactMethod fun setStringPref(key: String, value: String?, promise: Promise) = sync(promise) {
+        if (value == null) prefs().edit().remove(key).apply() else prefs().edit().putString(key, value).apply(); true
+    }
+    @ReactMethod fun rescheduleUpdates(promise: Promise) = sync(promise) { UpdateScheduler.schedule(rc); true }
+
+    // ---------------------------------------------------------------- recordings
+
+    @ReactMethod fun getRecordings(promise: Promise) = sync(promise) {
+        val files = RecordingService.dir(rc).listFiles { f -> f.extension == "m4a" }?.sortedByDescending { it.lastModified() }.orEmpty()
+        JSONArray().apply {
+            files.forEach { put(JSONObject().put("name", it.name).put("size", it.length().toDouble()).put("modified", it.lastModified().toDouble())) }
+        }.toString()
+    }
+
+    private fun recording(name: String): File? =
+        File(RecordingService.dir(rc), File(name).name).takeIf { it.isFile }
+
+    @ReactMethod fun deleteRecording(name: String, promise: Promise) = sync(promise) { recording(name)?.delete() ?: false }
+
+    @ReactMethod fun openRecording(name: String, shareIt: Boolean, promise: Promise) = sync(promise) {
+        val f = recording(name) ?: return@sync false
+        val uri = fileUri(f)
+        if (shareIt) share(uri, "audio/mp4")
+        else start(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "audio/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        true
+    }
+
+    @ReactMethod fun purgeRecordings(promise: Promise) = sync(promise) { RecordingRetention.purge(rc).toDouble() }
+
+    // ---------------------------------------------------------------- updates
+
+    @ReactMethod fun checkForUpdate(promise: Promise) = launch(promise) {
+        UpdateManager(rc).check()?.let {
+            JSONObject().put("version", it.version).put("notes", it.notes).put("apkUrl", it.apkUrl).put("apkName", it.apkName)
+                .put("sizeBytes", it.sizeBytes.toDouble()).put("sha256Url", it.sha256Url ?: JSONObject.NULL).toString()
+        }
+    }
+
+    @ReactMethod fun downloadAndInstall(infoJson: String, promise: Promise) = launch(promise) {
+        val o = JSONObject(infoJson)
+        val info = UpdateInfo(
+            version = o.getString("version"), notes = o.optString("notes"), apkUrl = o.getString("apkUrl"),
+            apkName = o.getString("apkName"), sizeBytes = o.optLong("sizeBytes"),
+            sha256Url = if (o.isNull("sha256Url")) null else o.getString("sha256Url"),
+        )
+        UpdateManager(rc).downloadAndInstall(info) { BridgeEvents.emit("updateProgress", it.toString()) }
+        true
+    }
+
+    @ReactMethod fun canRequestInstalls(promise: Promise) = sync(promise) { rc.packageManager.canRequestPackageInstalls() }
+    @ReactMethod fun openInstallSettings(promise: Promise) = sync(promise) {
+        start(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${rc.packageName}"))); true
+    }
+
+    // ---------------------------------------------------------------- diagnostics
+
+    @ReactMethod fun getVersionInfo(promise: Promise) = sync(promise) {
+        JSONObject().put("name", BuildConfig.VERSION_NAME).put("code", BuildConfig.VERSION_CODE)
+            .put("repo", BuildConfig.UPDATE_REPO).put("sdk", Build.VERSION.SDK_INT).toString()
+    }
+
+    @ReactMethod fun getLastCrash(promise: Promise) = sync(promise) { CrashLog.last(rc) }
+    @ReactMethod fun clearCrash(promise: Promise) = sync(promise) { CrashLog.clear(rc); true }
+    @ReactMethod fun shareCrash(promise: Promise) = sync(promise) {
+        val f = CrashLog.file(rc)
+        if (f.isFile) { share(fileUri(f), "text/plain"); true } else false
+    }
+
+    @ReactMethod fun hasPermission(permission: String, promise: Promise) = sync(promise) { rc.has(permission) }
+
+    companion object {
+        private const val REQ_ROLE = 4711
+        private var watching = false
+    }
+}

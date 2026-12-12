@@ -7,3 +7,10 @@ captures/
 *.jks
 *.keystore
 .DS_Store
+node_modules/
+android/app/build/
+android/.gradle/
+android/build/
+*.log
+.metro-health-check*
+!android/app/debug.keystore
