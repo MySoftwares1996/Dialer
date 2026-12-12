@@ -57,7 +57,8 @@ git tag v1.0.0 && git push origin v1.0.0
 
 ## CI
 `.github/workflows/ci.yml` runs TypeScript, ESLint, Jest, Kotlin unit tests, Android lint, a debug build and an R8
-release build on every push/PR, and uploads the debug APK. `emulator.yml` installs the app on an API 34 emulator,
+release build when started by hand from the Actions tab; nothing runs on push. The release workflow runs the same
+checks before it builds, so every over-the-air update is tested. `emulator.yml` installs the app on an API 34 emulator,
 opens every tab and fails on a crash or JS error (screenshots are uploaded as an artifact).
 
 ## Local development

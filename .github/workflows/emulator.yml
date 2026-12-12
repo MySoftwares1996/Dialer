@@ -1,19 +1,8 @@
 name: Emulator smoke test
 
 # Boots an Android emulator, opens the app, taps through every screen and saves screenshots.
-# Separate from CI so a flaky emulator never blocks releases.
-# Runs only when app code changes (not for docs, workflow or bot config edits), or from the Actions tab.
+# Manual only (Actions tab > Emulator smoke test > Run workflow); never on push.
 on:
-  push:
-    branches: [main, "claude/**"]
-    paths:
-      - "src/**"
-      - "index.js"
-      - "package.json"
-      - "package-lock.json"
-      - "android/**"
-      - ".github/scripts/**"
-      - ".github/workflows/emulator.yml"
   workflow_dispatch:
 
 permissions:

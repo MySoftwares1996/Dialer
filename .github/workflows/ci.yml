@@ -1,9 +1,9 @@
 name: CI
 
+# Manual only (Actions tab > CI > Run workflow). Nothing runs on push: the release workflow runs the
+# same checks itself, so builds happen only when an over-the-air update is published.
 on:
-  push:
-    branches: [main, "claude/**"]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
