@@ -29,7 +29,7 @@ fun Context.has(permission: String) =
 
 object Repository {
 
-    suspend fun recents(ctx: Context, limit: Int = 200): List<CallEntry> = withContext(Dispatchers.IO) {
+    suspend fun recents(ctx: Context, limit: Int = 1000): List<CallEntry> = withContext(Dispatchers.IO) {
         if (!ctx.has(Manifest.permission.READ_CALL_LOG)) return@withContext emptyList()
         val projection = arrayOf(
             CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME,

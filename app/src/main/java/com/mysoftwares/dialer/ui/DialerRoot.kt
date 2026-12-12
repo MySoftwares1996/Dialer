@@ -90,7 +90,9 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
 
     var recents by remember { mutableStateOf<List<CallEntry>>(emptyList()) }
     var contacts by remember { mutableStateOf<List<ContactEntry>>(emptyList()) }
-    LaunchedEffect(permVersion, tab) {
+    val callActive = CallManager.ui.collectAsStateWithLifecycle().value != null
+    LaunchedEffect(permVersion, tab, callActive) {
+        if (!callActive) kotlinx.coroutines.delay(500) // let the system write the finished call to the log
         recents = Repository.recents(ctx)
         contacts = Repository.contacts(ctx)
     }
