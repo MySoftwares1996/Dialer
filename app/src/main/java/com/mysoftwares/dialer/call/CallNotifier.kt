@@ -1,0 +1,67 @@
+package com.mysoftwares.dialer.call
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.telecom.Call
+import androidx.core.app.NotificationCompat
+import com.mysoftwares.dialer.DialUtils
+import com.mysoftwares.dialer.R
+
+object CallNotifier {
+    private const val CH_INCOMING = "incoming_call"
+    private const val CH_ONGOING = "ongoing_call"
+    private const val ID = 1
+
+    const val ACTION_ANSWER = "com.mysoftwares.dialer.ANSWER"
+    const val ACTION_HANGUP = "com.mysoftwares.dialer.HANGUP"
+
+    fun update(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val ui = CallManager.ui.value
+        if (ui == null) { nm.cancel(ID); return }
+
+        // Telecom plays the ringtone itself, so the incoming channel must be silent.
+        nm.createNotificationChannel(
+            NotificationChannel(CH_INCOMING, "Incoming calls", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null); enableVibration(false)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_ONGOING, "Ongoing calls", NotificationManager.IMPORTANCE_LOW)
+        )
+
+        val title = ui.name ?: DialUtils.format(ui.number).ifBlank { "Unknown" }
+        val open = PendingIntent.getActivity(
+            ctx, 0,
+            Intent(ctx, InCallActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val ringing = ui.state == Call.STATE_RINGING
+        val b = NotificationCompat.Builder(ctx, if (ringing) CH_INCOMING else CH_ONGOING)
+            .setSmallIcon(R.drawable.ic_stat_call)
+            .setContentTitle(title)
+            .setContentText(if (ringing) "Incoming call" else "Ongoing call")
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setOngoing(true)
+            .setContentIntent(open)
+            .setPriority(if (ringing) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
+        if (ringing) {
+            b.setFullScreenIntent(open, true)
+            b.addAction(0, "Decline", action(ctx, ACTION_HANGUP, 1))
+            b.addAction(0, "Answer", action(ctx, ACTION_ANSWER, 2))
+        } else {
+            b.addAction(0, "Hang up", action(ctx, ACTION_HANGUP, 1))
+        }
+        runCatching { nm.notify(ID, b.build()) } // POST_NOTIFICATIONS may be denied
+    }
+
+    private fun action(ctx: Context, action: String, req: Int) = PendingIntent.getBroadcast(
+        ctx, req,
+        Intent(ctx, CallActionReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+}
