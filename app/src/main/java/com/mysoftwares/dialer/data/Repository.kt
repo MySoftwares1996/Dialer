@@ -49,6 +49,7 @@ data class ContactDetails(
     val contactId: Long,
     val name: String,
     val company: String?,
+    val photoUri: String?,
     val starred: Boolean,
     val phones: List<LabeledValue>,
     val emails: List<LabeledValue>,
@@ -64,6 +65,21 @@ fun Context.has(permission: String) =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
 object Repository {
+
+    /** Emits whenever the call log or contacts change, so lists stay fresh without re-querying on every tab switch. */
+    fun changes(ctx: Context): kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.callbackFlow {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val observer = object : android.database.ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) { trySend(Unit) }
+        }
+        val cr = ctx.contentResolver
+        runCatching {
+            cr.registerContentObserver(CallLog.Calls.CONTENT_URI, true, observer)
+            cr.registerContentObserver(ContactsContract.Contacts.CONTENT_URI, true, observer)
+        }
+        awaitClose { cr.unregisterContentObserver(observer) }
+    }
+
 
     suspend fun recents(ctx: Context, limit: Int = 1000): List<CallEntry> = withContext(Dispatchers.IO) {
         if (!ctx.has(Manifest.permission.READ_CALL_LOG)) return@withContext emptyList()
@@ -126,10 +142,11 @@ object Repository {
             val id = arrayOf(contactId.toString())
             var name = ""
             var starred = false
+            var photo: String? = null
             cr.query(ContactsContract.Contacts.CONTENT_URI,
-                arrayOf(ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.Contacts.STARRED),
+                arrayOf(ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.Contacts.STARRED, ContactsContract.Contacts.PHOTO_URI),
                 "${ContactsContract.Contacts._ID}=?", id, null)?.use {
-                if (it.moveToFirst()) { name = it.getString(0).orEmpty(); starred = it.getInt(1) == 1 }
+                if (it.moveToFirst()) { name = it.getString(0).orEmpty(); starred = it.getInt(1) == 1; photo = it.getString(2) }
             }
             val phones = ArrayList<LabeledValue>()
             cr.query(P.CONTENT_URI, arrayOf(P.NUMBER, P.TYPE, P.LABEL), "${P.CONTACT_ID}=?", id, null)?.use {
@@ -151,7 +168,7 @@ object Repository {
                 arrayOf(contactId.toString(), O.CONTENT_ITEM_TYPE), null)?.use {
                 if (it.moveToFirst()) company = listOfNotNull(it.getString(1), it.getString(0)).filter { x -> x.isNotBlank() }.joinToString(", ").ifBlank { null }
             }
-            ContactDetails(contactId, name, company, starred,
+            ContactDetails(contactId, name, company, photo, starred,
                 phones.distinctBy { it.value.filter(Char::isDigit) }, emails.distinctBy { it.value.lowercase() })
         }.getOrNull()
     }

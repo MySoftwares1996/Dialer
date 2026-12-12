@@ -29,6 +29,12 @@ object DialUtils {
         return digitsOnly(number).contains(q) || nameToT9(name).contains(q)
     }
 
+    fun isBlankNumber(n: String) = digitsOnly(n).isEmpty()
+
+    /** Locale-aware comparison (handles country codes / trunk prefixes); blank numbers never match. */
+    fun sameNumber(a: String, b: String): Boolean =
+        !isBlankNumber(a) && !isBlankNumber(b) && PhoneNumberUtils.compare(a, b)
+
     fun format(number: String): String =
         PhoneNumberUtils.formatNumber(number, Locale.getDefault().country) ?: number
 }
