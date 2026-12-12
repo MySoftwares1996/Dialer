@@ -1,5 +1,5 @@
 import {cleanPasted, digitsOnly, formatNumber, isBlankNumber, matches, nameToT9, sameNumber} from '../src/logic/dial';
-import {formatBytes, formatDuration, formatElapsed} from '../src/logic/format';
+import {elapsedSec, formatBytes, formatDuration, formatElapsed} from '../src/logic/format';
 import {
   CALL_INCOMING, CALL_MISSED, CallEntry, bucketOf, groupCalls, isMissed, sameCaller, toRows,
 } from '../src/logic/recents';
@@ -48,6 +48,13 @@ describe('format', () => {
   test('elapsed', () => {
     expect(formatElapsed(11)).toBe('0:11');
     expect(formatElapsed(3725)).toBe('1:02:05');
+  });
+  test('call timer counts seconds from the connect time in ms', () => {
+    const connected = 1_700_000_000_000;
+    expect(elapsedSec(connected, connected + 9_051)).toBe(9);
+    expect(formatElapsed(elapsedSec(connected, connected + 33_494))).toBe('0:33');
+    expect(formatElapsed(elapsedSec(connected, connected + 3_725_000))).toBe('1:02:05');
+    expect(elapsedSec(connected, connected - 500)).toBe(0);
     expect(formatElapsed(-5)).toBe('0:00');
   });
   test('duration', () => {

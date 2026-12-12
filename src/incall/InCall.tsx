@@ -1,12 +1,12 @@
 import React, {memo, useEffect, useRef, useState} from 'react';
-import {Modal, Pressable, ScrollView, StatusBar, Text, TextInput, View, useWindowDimensions} from 'react-native';
+import {BackHandler, Modal, Pressable, ScrollView, StatusBar, Text, TextInput, View, useWindowDimensions} from 'react-native';
 import {useCallState} from '../calls';
 import {CALL_STATE, CallUi, EndedCall, Native, ROUTE} from '../native';
 import {P, ask} from '../permissions';
 import {getPref, loadPrefs, setPref} from '../prefs';
 import {BLACK} from '../theme';
 import {toast} from '../toast';
-import {formatDuration, formatElapsed} from '../logic/format';
+import {elapsedSec, formatDuration, formatElapsed} from '../logic/format';
 import {formatNumber, isBlankNumber} from '../logic/dial';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
@@ -48,27 +48,45 @@ export default function InCallRoot() {
 }
 
 const W = '#FFFFFF';
+const KEY_LETTERS: Record<string, string> = {'1': '', '2': 'ABC', '3': 'DEF', '4': 'GHI', '5': 'JKL', '6': 'MNO', '7': 'PQRS', '8': 'TUV', '9': 'WXYZ', '*': '', '0': '+', '#': ''};
 
-/** The call timer redraws only itself once a second, not the whole call screen. */
+/**
+ * The call timer redraws only itself, not the whole call screen. `since` is the connect time in wall-clock ms;
+ * each tick is scheduled for the next whole second of the call so the digits change evenly.
+ */
 const Elapsed = memo(function Elapsed({since}: {since: number}) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return <Text style={{color: BLACK.dim, fontSize: 16, marginTop: 8}}>{formatElapsed(now - since)}</Text>;
+    let id: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const t = Date.now();
+      setNow(t);
+      id = setTimeout(tick, 1000 - (((t - since) % 1000) + 1000) % 1000 + 5);
+    };
+    tick();
+    return () => clearTimeout(id);
+  }, [since]);
+  return <Text style={{color: BLACK.dim, fontSize: 16, marginTop: 8}}>{formatElapsed(elapsedSec(since, now))}</Text>;
 });
 
-function Caller({ui, status}: {ui: CallUi; status: string | number}) {
+/** Caller name, number and status. With the call keypad open it drops the photo and shows the typed digits instead. */
+function Caller({ui, status, digits}: {ui: CallUi; status: string | number; digits?: string}) {
   const priv = isBlankNumber(ui.number);
   const title = ui.isConference ? 'Conference call' : ui.name ?? (priv ? 'Private number' : formatNumber(ui.number));
+  const compact = digits !== undefined;
   return (
-    <View style={{alignItems: 'center', paddingTop: 48, paddingHorizontal: 24}}>
-      <View style={{width: 96, height: 96, borderRadius: 48, backgroundColor: BLACK.btn, alignItems: 'center', justifyContent: 'center'}}>
-        {ui.isConference || !ui.name ? <Icon name={ui.isConference ? 'people' : 'user'} size={44} color={W} /> : <Text style={{color: W, fontSize: 40}}>{ui.name.charAt(0).toUpperCase()}</Text>}
-      </View>
-      <Text style={{color: W, fontSize: 30, marginTop: 18, textAlign: 'center'}} numberOfLines={2}>{title}</Text>
-      {ui.name && !priv ? <Text style={{color: BLACK.dim, fontSize: 16, marginTop: 4}}>{formatNumber(ui.number)}</Text> : null}
+    <View style={{alignItems: 'center', paddingTop: compact ? 28 : 48, paddingHorizontal: 24}}>
+      {compact ? null : (
+        <View style={{width: 96, height: 96, borderRadius: 48, backgroundColor: BLACK.btn, alignItems: 'center', justifyContent: 'center'}}>
+          {ui.isConference || !ui.name ? <Icon name={ui.isConference ? 'people' : 'user'} size={44} color={W} /> : <Text style={{color: W, fontSize: 40}}>{ui.name.charAt(0).toUpperCase()}</Text>}
+        </View>
+      )}
+      {digits ? (
+        <Text style={{color: W, fontSize: 34, marginTop: 18, textAlign: 'center', letterSpacing: 1}} numberOfLines={1} ellipsizeMode="head" accessibilityLabel={`Typed ${digits}`}>{digits}</Text>
+      ) : (
+        <Text style={{color: W, fontSize: 30, marginTop: 18, textAlign: 'center'}} numberOfLines={2}>{title}</Text>
+      )}
+      {ui.name && !priv && !digits ? <Text style={{color: BLACK.dim, fontSize: 16, marginTop: 4}}>{formatNumber(ui.number)}</Text> : null}
       {typeof status === 'number' ? <Elapsed since={status} /> : <Text style={{color: BLACK.dim, fontSize: 16, marginTop: 8}}>{status}</Text>}
       {ui.simLabel ? <Text style={{color: BLACK.dim, fontSize: 13, marginTop: 4}}>{ui.simLabel}</Text> : null}
       {ui.heldLabel ? <Text style={{color: '#F5C542', fontSize: 14, marginTop: 6}}>{`On hold: ${ui.heldLabel}`}</Text> : null}
@@ -76,11 +94,11 @@ function Caller({ui, status}: {ui: CallUi; status: string | number}) {
   );
 }
 
-function Round({icon, label, onPress, bg = BLACK.btn, size, active, disabled}: {icon: IconName | string; label?: string; onPress: () => void; bg?: string; size: number; active?: boolean; disabled?: boolean}) {
+function Round({icon, label, sub, onPress, bg = BLACK.btn, size, active, disabled, gap = 9}: {icon: IconName | string; label?: string; sub?: string; onPress: () => void; bg?: string; size: number; active?: boolean; disabled?: boolean; gap?: number}) {
   const isIcon = icon.length > 1;
   const fg = active ? '#000' : W;
   return (
-    <View style={{alignItems: 'center', margin: 9, width: size + 24, opacity: disabled ? 0.35 : 1}}>
+    <View style={{alignItems: 'center', margin: gap, width: size + 24, opacity: disabled ? 0.35 : 1}}>
       <Tap
         accessibilityRole="button"
         accessibilityLabel={label ?? icon}
@@ -88,7 +106,14 @@ function Round({icon, label, onPress, bg = BLACK.btn, size, active, disabled}: {
         onPress={onPress}
         scaleTo={0.9}
         style={{width: size, height: size, borderRadius: size / 2, backgroundColor: active ? W : bg, alignItems: 'center', justifyContent: 'center'}}>
-        {isIcon ? <Icon name={icon as IconName} size={size * 0.42} color={fg} /> : <Text style={{fontSize: size * 0.42, color: fg}}>{icon}</Text>}
+        {isIcon ? (
+          <Icon name={icon as IconName} size={size * 0.42} color={fg} />
+        ) : (
+          <>
+            <Text style={{fontSize: size * 0.42, lineHeight: size * 0.5, color: fg}}>{icon}</Text>
+            {sub !== undefined ? <Text style={{fontSize: size * 0.15, lineHeight: size * 0.18, color: BLACK.dim, letterSpacing: 1.5, fontWeight: '600'}}>{sub}</Text> : null}
+          </>
+        )}
       </Tap>
       {label ? <Text style={{color: W, fontSize: 12.5, marginTop: 6, textAlign: 'center'}}>{label}</Text> : null}
     </View>
@@ -161,6 +186,16 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   const [consent, setConsent] = useState(false);
   const [people, setPeople] = useState(false);
 
+  // Android Back hides the call keypad first, like the Hide button.
+  useEffect(() => {
+    if (!pad) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPad(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [pad]);
+
   const active = ui.state === CALL_STATE.ACTIVE;
   const status =
     ui.state === CALL_STATE.DIALING || ui.state === CALL_STATE.CONNECTING
@@ -214,27 +249,40 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   );
 
   const keypad = (
-    <View style={{alignItems: 'center'}}>
-      <Text style={{color: W, fontSize: 26, minHeight: 34}}>{digits}</Text>
+    <View style={{alignItems: 'center', marginBottom: 6}}>
       {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['*', '0', '#']].map(r => (
         <View key={r[0]} style={{flexDirection: 'row'}}>
           {r.map(d => (
-            <Round key={d} icon={d} size={size - 6} onPress={() => { setDigits(x => x + d); Native.sendDtmf(d); }} />
+            <Round key={d} icon={d} sub={KEY_LETTERS[d]} size={size + 4} gap={7} onPress={() => { setDigits(x => x + d); Native.sendDtmf(d); }} />
           ))}
         </View>
       ))}
     </View>
   );
+  const endCall = <Round icon="phoneEnd" label="End call" bg="#E5453A" size={size + 6} onPress={() => Native.hangUp()} />;
 
   return (
     <View style={{flex: 1, flexDirection: landscape ? 'row' : 'column', justifyContent: 'space-between'}}>
       <View style={{flex: landscape ? 1 : undefined}}>
-        <Caller ui={ui} status={status} />
+        <Caller ui={ui} status={status} digits={pad ? digits : undefined} />
         {recording ? <Text style={{color: '#E5453A', textAlign: 'center', marginTop: 8}}>● Recording</Text> : null}
       </View>
       <View style={{alignItems: 'center', paddingBottom: 36, flex: landscape ? 1 : undefined, justifyContent: 'center'}}>
         {pad ? keypad : controls}
-        <Round icon="phoneEnd" label="End call" bg="#E5453A" size={size + 6} onPress={() => Native.hangUp()} />
+        {pad ? (
+          // iOS-style bottom row: End call in the middle, Hide on the right to get back to the call buttons.
+          <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch'}}>
+            <View style={{flex: 1}} />
+            {endCall}
+            <View style={{flex: 1, alignItems: 'center'}}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Hide keypad" onPress={() => setPad(false)} hitSlop={16} style={{paddingVertical: 14, paddingHorizontal: 18, marginBottom: 22}}>
+                <Text style={{color: W, fontSize: 17, fontWeight: '500'}}>Hide</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          endCall
+        )}
       </View>
 
       <Modal visible={routes} transparent animationType="fade" onRequestClose={() => setRoutes(false)}>
@@ -284,6 +332,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
 }
 
 function Ended({e}: {e: EndedCall}) {
+  const {width} = useWindowDimensions();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [left, setLeft] = useState(5);
   const has = !isBlankNumber(e.number);
@@ -303,16 +352,19 @@ function Ended({e}: {e: EndedCall}) {
   const stop = () => {
     if (timer.current) clearInterval(timer.current);
   };
+  // Up to four buttons must fit side by side: each takes its circle + 24 (label room) + 2×4 margin.
+  const count = (has ? 2 : 0) + (has && !e.name ? 1 : 0) + 1;
+  const btn = Math.max(44, Math.min(60, Math.floor((width - 24) / count) - 32));
   return (
     <Pressable style={{flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24}} onPress={stop}>
       <Text style={{color: BLACK.dim, fontSize: 16}}>Call ended</Text>
       <Text style={{color: W, fontSize: 28, marginTop: 8, textAlign: 'center'}}>{e.name ?? (has ? formatNumber(e.number) : 'Private number')}</Text>
       <Text style={{color: BLACK.dim, fontSize: 16, marginTop: 6}}>{formatDuration(e.durationSec)}</Text>
-      <View style={{flexDirection: 'row', marginTop: 36}}>
-        {has ? <Round icon="phone" label="Call back" bg="#1B8A4B" size={60} onPress={() => { stop(); Native.clearEnded(); Native.placeCall(e.number, e.simId); }} /> : null}
-        {has ? <Round icon="message" label="Message" size={60} onPress={() => { stop(); Native.sendSms(e.number); }} /> : null}
-        {has && !e.name ? <Round icon="userPlus" label="Add contact" size={60} onPress={() => { stop(); Native.addToContacts(e.number); }} /> : null}
-        <Round icon="close" label="Close" size={60} onPress={close} />
+      <View style={{flexDirection: 'row', marginTop: 36, justifyContent: 'center', alignSelf: 'stretch'}}>
+        {has ? <Round icon="phone" label="Call back" bg="#1B8A4B" size={btn} gap={4} onPress={() => { stop(); Native.clearEnded(); Native.placeCall(e.number, e.simId); }} /> : null}
+        {has ? <Round icon="message" label="Message" size={btn} gap={4} onPress={() => { stop(); Native.sendSms(e.number); }} /> : null}
+        {has && !e.name ? <Round icon="userPlus" label="Add contact" size={btn} gap={4} onPress={() => { stop(); Native.addToContacts(e.number); }} /> : null}
+        <Round icon="close" label="Close" size={btn} gap={4} onPress={close} />
       </View>
     </Pressable>
   );

@@ -8,6 +8,11 @@ export function formatElapsed(totalSec: number): string {
   return h > 0 ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
 }
 
+/** Whole seconds since a wall-clock time in ms (never negative, even if the clocks disagree slightly). */
+export function elapsedSec(sinceMs: number, nowMs: number = Date.now()): number {
+  return Math.max(0, Math.floor((nowMs - sinceMs) / 1000));
+}
+
 /** Call-log duration: "Not connected", "42s", "3m 05s", "1h 02m". */
 export function formatDuration(sec: number): string {
   const two = (n: number) => (n < 10 ? `0${n}` : `${n}`);
