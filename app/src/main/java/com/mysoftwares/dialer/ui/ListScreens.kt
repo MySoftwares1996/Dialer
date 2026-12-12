@@ -4,6 +4,8 @@ import com.mysoftwares.dialer.R
 import androidx.compose.ui.res.stringResource
 import android.provider.CallLog
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,6 +43,7 @@ import com.mysoftwares.dialer.data.BlockedNumbers
 import com.mysoftwares.dialer.data.ContactPerson
 import com.mysoftwares.dialer.data.NumberTools
 import com.mysoftwares.dialer.data.groupCalls
+import com.mysoftwares.dialer.data.has
 import com.mysoftwares.dialer.data.sameCaller
 import com.mysoftwares.dialer.data.toPeople
 import java.text.SimpleDateFormat
@@ -139,6 +142,22 @@ fun RecentsScreen(
     var selected by remember { mutableStateOf<CallEntry?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    val needsDefault = rememberNeedsDefaultDialer()
+    var pendingDeleteIds by remember { mutableStateOf<List<Long>?>(null) }
+    fun doDelete(ids: List<Long>) {
+        val ok = NumberTools.deleteFromHistory(ctx, ids)
+        Toast.makeText(ctx, if (ok) R.string.history_deleted else R.string.history_delete_failed, Toast.LENGTH_SHORT).show()
+        if (ok) selected = null
+    }
+    val writeLog = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val ids = pendingDeleteIds
+        pendingDeleteIds = null
+        if (ids != null) {
+            if (granted) doDelete(ids)
+            // Still refused: as the default phone app Dialer is allowed, so offer that.
+            else needsDefault { doDelete(ids) }
+        }
+    }
     val index = remember(contacts) { ContactIndex(contacts) }
     val groups = remember(recents, missedOnly) {
         groupCalls(if (missedOnly) recents.filter { isMissed(it.type) } else recents)
@@ -209,8 +228,10 @@ fun RecentsScreen(
                     if (hasNumber) {
                         SheetAction(Icons.Filled.Message, stringResource(R.string.send_message)) { NumberTools.sendMessage(ctx, rep.number) }
                         SheetAction(Icons.Filled.Block, stringResource(R.string.block_number)) {
-                            val ok = BlockedNumbers.block(ctx, rep.number)
-                            Toast.makeText(ctx, if (ok) R.string.number_blocked else R.string.block_needs_default, Toast.LENGTH_SHORT).show()
+                            needsDefault {
+                                val ok = BlockedNumbers.block(ctx, rep.number)
+                                Toast.makeText(ctx, if (ok) R.string.number_blocked else R.string.block_failed, Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
                     SheetAction(Icons.Filled.Delete, stringResource(R.string.delete_from_history)) { confirmDelete = true }
@@ -237,9 +258,9 @@ fun RecentsScreen(
                     confirmButton = {
                         TextButton(onClick = {
                             confirmDelete = false
-                            val ok = NumberTools.deleteFromHistory(ctx, history.map { it.id })
-                            Toast.makeText(ctx, if (ok) R.string.history_deleted else R.string.history_delete_failed, Toast.LENGTH_SHORT).show()
-                            if (ok) selected = null
+                            val ids = history.map { it.id }
+                            if (ctx.has(android.Manifest.permission.WRITE_CALL_LOG)) doDelete(ids)
+                            else { pendingDeleteIds = ids; writeLog.launch(android.Manifest.permission.WRITE_CALL_LOG) }
                         }) { Text(stringResource(R.string.delete)) }
                     },
                     dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },

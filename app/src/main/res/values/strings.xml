@@ -95,4 +95,6 @@
     <string name="make_private">Private</string>
     <string name="participant">Participant</string>
     <string name="remove">Remove</string>
+    <string name="block_failed">Couldn\'t block that number.</string>
+    <string name="sms_failed">Couldn\'t send the message.</string>
 </resources>

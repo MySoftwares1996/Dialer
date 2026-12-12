@@ -1,6 +1,9 @@
 package com.mysoftwares.dialer.call
 
+import android.Manifest
 import android.content.Context
+import android.telephony.SmsManager
+import android.widget.Toast
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.PhoneAccountHandle
@@ -9,6 +12,7 @@ import com.mysoftwares.dialer.DialUtils
 import com.mysoftwares.dialer.R
 import com.mysoftwares.dialer.data.Repository
 import com.mysoftwares.dialer.data.Sims
+import com.mysoftwares.dialer.data.has
 import com.mysoftwares.dialer.recording.CallRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -109,9 +113,9 @@ object CallManager {
         // Remember a finished conversation so the call screen can offer "call back". A conference's
         // children are removed right after it, so keep the first one.
         val now = System.currentTimeMillis()
-        if (wasTop && connected > 0 && topLevel().none(::isLive) && now - endedAtMs > 3000) {
+        if (EndedLogic.shouldShow(wasTop, connected, topLevel().any(::isLive), now, endedAtMs)) {
             endedAtMs = now
-            _ended.value = EndedCall(number, label, ((now - connected) / 1000).coerceAtLeast(0), handle)
+            _ended.value = EndedCall(number, label, EndedLogic.durationSec(connected, now), handle)
         }
         refresh()
     }
@@ -175,11 +179,25 @@ object CallManager {
         if (c.state == Call.STATE_RINGING) c.reject(false, null) else c.disconnect()
     }
 
-    /** Declines the ringing call and texts the caller (needs a real number). */
-    fun rejectWithMessage(text: String) {
+    /**
+     * Declines the ringing call and texts the caller. With SEND_SMS we send it ourselves (and say so if it
+     * fails); otherwise we ask Telecom to do it, which depends on the carrier/SIM.
+     */
+    fun rejectWithMessage(ctx: Context, text: String) {
         val c = primary() ?: return
         if (c.state != Call.STATE_RINGING) return
-        c.reject(true, text)
+        val number = numberOf(c)
+        if (number.isNotBlank() && ctx.has(Manifest.permission.SEND_SMS)) {
+            c.reject(false, null)
+            try {
+                val sms = ctx.getSystemService(SmsManager::class.java)
+                sms.sendMultipartTextMessage(number, null, sms.divideMessage(text), null, null)
+            } catch (e: Exception) {
+                Toast.makeText(ctx, R.string.sms_failed, Toast.LENGTH_LONG).show()
+            }
+        } else {
+            c.reject(true, text)
+        }
     }
 
     /** Take one person out of the conference into a private call. */

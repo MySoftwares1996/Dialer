@@ -26,6 +26,7 @@ fun BlockedScreen(modifier: Modifier) {
     val allowed = remember(version) { BlockedNumbers.available(ctx) }
     val list = remember(version) { BlockedNumbers.list(ctx) }
     var adding by remember { mutableStateOf(false) }
+    val needsDefault = rememberNeedsDefaultDialer()
 
     Column(modifier.fillMaxSize()) {
         Text(
@@ -35,7 +36,10 @@ fun BlockedScreen(modifier: Modifier) {
         )
         if (!allowed) {
             Card(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(stringResource(R.string.blocked_needs_default_body), Modifier.padding(16.dp))
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.blocked_needs_default_body))
+                    Button(onClick = { needsDefault { version++ } }) { Text(stringResource(R.string.make_default)) }
+                }
             }
         } else {
             Button(onClick = { adding = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -76,7 +80,7 @@ fun BlockedScreen(modifier: Modifier) {
             confirmButton = {
                 TextButton(enabled = text.isNotBlank(), onClick = {
                     val ok = BlockedNumbers.block(ctx, text)
-                    if (!ok) Toast.makeText(ctx, R.string.block_needs_default, Toast.LENGTH_SHORT).show()
+                    if (!ok) Toast.makeText(ctx, R.string.block_failed, Toast.LENGTH_SHORT).show()
                     adding = false
                     version++
                 }) { Text(stringResource(R.string.block)) }

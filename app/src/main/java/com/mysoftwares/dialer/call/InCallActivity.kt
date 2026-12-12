@@ -102,6 +102,12 @@ private fun InCallScreen(onFinish: () -> Unit) {
     var showReplies by remember { mutableStateOf(false) }
 
     val ctx = LocalContext.current
+    var pendingReply by remember { mutableStateOf<String?>(null) }
+    // SEND_SMS lets us send the reply ourselves and report failures; without it Telecom's own path is used.
+    val smsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        pendingReply?.let { CallManager.rejectWithMessage(ctx, it) }
+        pendingReply = null
+    }
     val recording by CallRecorder.isRecording.collectAsStateWithLifecycle()
     var askConsent by remember { mutableStateOf(false) }
     val label = current.name ?: current.number
@@ -259,7 +265,11 @@ private fun InCallScreen(onFinish: () -> Unit) {
 
     if (showReplies && ringing) {
         QuickReplySheet(
-            onSend = { showReplies = false; CallManager.rejectWithMessage(it) },
+            onSend = { text ->
+                showReplies = false
+                if (ctx.has(Manifest.permission.SEND_SMS)) CallManager.rejectWithMessage(ctx, text)
+                else { pendingReply = text; smsPermission.launch(Manifest.permission.SEND_SMS) }
+            },
             onDismiss = { showReplies = false },
         )
     }
@@ -323,10 +333,9 @@ private fun ParticipantList(people: List<Participant>, compact: Boolean) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(p.label ?: stringResource(R.string.participant), Modifier.weight(1f), maxLines = 1)
                     if (p.canSplit) TextButton(onClick = { CallManager.splitParticipant(p.key) }) { Text(stringResource(R.string.make_private)) }
-                    if (p.canDrop) {
-                        IconButton(onClick = { CallManager.dropParticipant(p.key) }) {
-                            Icon(Icons.Filled.Close, stringResource(R.string.remove))
-                        }
+                    // Always offered: not every carrier advertises the capability, but disconnecting a leg is harmless to try.
+                    IconButton(onClick = { CallManager.dropParticipant(p.key) }) {
+                        Icon(Icons.Filled.Close, stringResource(R.string.remove))
                     }
                 }
             }
