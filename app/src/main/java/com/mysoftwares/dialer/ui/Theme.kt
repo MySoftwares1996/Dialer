@@ -3,6 +3,9 @@ package com.mysoftwares.dialer.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
 private val Dark = darkColorScheme(
@@ -21,7 +24,17 @@ private val Light = lightColorScheme(
     surfaceVariant = Color(0xFFE3E6F4),
 )
 
+/** User's theme choice: 0 = follow system, 1 = dark, 2 = light. Loaded in DialerApp, observed by the UI. */
+object ThemeState {
+    var mode by mutableIntStateOf(0)
+}
+
 @Composable
 fun DialerTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+    val dark = when (ThemeState.mode) {
+        1 -> true
+        2 -> false
+        else -> isSystemInDarkTheme()
+    }
+    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
 }

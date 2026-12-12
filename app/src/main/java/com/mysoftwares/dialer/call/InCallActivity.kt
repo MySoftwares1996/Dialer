@@ -16,6 +16,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -38,10 +41,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mysoftwares.dialer.DialUtils
 import com.mysoftwares.dialer.MainActivity
 import com.mysoftwares.dialer.data.AppPrefs
+import com.mysoftwares.dialer.data.NumberTools
 import com.mysoftwares.dialer.data.has
 import com.mysoftwares.dialer.recording.CallRecorder
 import com.mysoftwares.dialer.ui.AppColors
 import com.mysoftwares.dialer.ui.DialerTheme
+import com.mysoftwares.dialer.ui.placeCall
 import kotlinx.coroutines.delay
 
 class InCallActivity : ComponentActivity() {
@@ -78,10 +83,15 @@ private data class RouteOption(val route: Int, val label: String, val icon: Imag
 private fun InCallScreen(onFinish: () -> Unit) {
     val ui by CallManager.ui.collectAsStateWithLifecycle()
     val audio by CallManager.audio.collectAsStateWithLifecycle()
+    val ended by CallManager.ended.collectAsStateWithLifecycle()
     val current = ui
 
-    LaunchedEffect(current == null) { if (current == null) onFinish() }
-    if (current == null) return
+    // Nothing to show: close, unless a call just ended and we are showing its summary.
+    LaunchedEffect(current == null && ended == null) { if (current == null && ended == null) onFinish() }
+    if (current == null) {
+        ended?.let { e -> EndedScreen(e) { CallManager.clearEnded(); onFinish() } }
+        return
+    }
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(current.connectTimeMs) {
@@ -152,7 +162,7 @@ private fun InCallScreen(onFinish: () -> Unit) {
             ) {
                 Spacer(Modifier.height(if (compact) 16.dp else 40.dp))
                 Text(
-                    current.name ?: DialUtils.format(current.number).ifBlank { "Unknown" },
+                    current.name ?: DialUtils.format(current.number).ifBlank { stringResource(R.string.private_number) },
                     fontSize = if (compact) 34.sp else 44.sp, fontWeight = FontWeight.Light,
                     textAlign = TextAlign.Center, maxLines = 2,
                 )
@@ -161,6 +171,12 @@ private fun InCallScreen(onFinish: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(status, color = AppColors.Dim, fontSize = 24.sp, fontWeight = FontWeight.Light)
+                current.simLabel?.let { Text(it, color = AppColors.Dim, fontSize = 15.sp) }
+
+                if (current.isConference && current.participants.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    ParticipantList(current.participants, compact)
+                }
 
                 current.heldLabel?.let { held ->
                     Spacer(Modifier.height(16.dp))
@@ -292,6 +308,71 @@ private fun InCallScreen(onFinish: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { askConsent = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+@Composable
+private fun ParticipantList(people: List<Participant>, compact: Boolean) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(AppColors.ButtonGrey).padding(vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${stringResource(R.string.participants)} (${people.size})", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = { CallManager.hangUp() }) { Text(stringResource(R.string.end_all), color = AppColors.EndRed) }
+        }
+        LazyColumn(Modifier.heightIn(max = if (compact) 120.dp else 220.dp)) {
+            items(people, key = { it.key }) { p ->
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(p.label ?: stringResource(R.string.participant), Modifier.weight(1f), maxLines = 1)
+                    if (p.canSplit) TextButton(onClick = { CallManager.splitParticipant(p.key) }) { Text(stringResource(R.string.make_private)) }
+                    if (p.canDrop) {
+                        IconButton(onClick = { CallManager.dropParticipant(p.key) }) {
+                            Icon(Icons.Filled.Close, stringResource(R.string.remove))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Shown for a few seconds after a conversation ends: duration plus call back / message / add contact. */
+@Composable
+private fun EndedScreen(info: EndedCall, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    LaunchedEffect(info) { delay(5000); onClose() }
+    val hasNumber = info.number.isNotBlank()
+    Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
+        Column(
+            Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                info.name ?: DialUtils.format(info.number).ifBlank { stringResource(R.string.private_number) },
+                fontSize = 36.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, maxLines = 2,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.call_ended_duration, formatElapsed(info.durationSec)),
+                color = AppColors.Dim, fontSize = 22.sp, fontWeight = FontWeight.Light,
+            )
+            if (hasNumber) {
+                Spacer(Modifier.height(40.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    CircleAction(Icons.Filled.Call, stringResource(R.string.call_back), AppColors.AcceptGreen, 64.dp) {
+                        placeCall(ctx, info.number, info.account)
+                    }
+                    CircleAction(Icons.Filled.Message, stringResource(R.string.message), AppColors.ButtonGrey, 64.dp) {
+                        NumberTools.sendMessage(ctx, info.number); onClose()
+                    }
+                    if (info.name == null) {
+                        CircleAction(Icons.Filled.PersonAdd, stringResource(R.string.add_contact), AppColors.ButtonGrey, 64.dp) {
+                            NumberTools.addToContacts(ctx, info.number); onClose()
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(32.dp))
+            TextButton(onClick = onClose) { Text(stringResource(R.string.close), color = AppColors.Dim, fontSize = 18.sp) }
+        }
     }
 }
 

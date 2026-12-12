@@ -3,8 +3,12 @@ package com.mysoftwares.dialer.call
 import android.content.Context
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.telecom.PhoneAccountHandle
 import android.telecom.VideoProfile
+import com.mysoftwares.dialer.DialUtils
+import com.mysoftwares.dialer.R
 import com.mysoftwares.dialer.data.Repository
+import com.mysoftwares.dialer.data.Sims
 import com.mysoftwares.dialer.recording.CallRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +31,21 @@ data class CallUi(
     val canHold: Boolean,
     /** Label of another call that is on hold (second line), if any. */
     val heldLabel: String?,
+    /** "SIM 2 · Jio" - only on phones with two SIMs. */
+    val simLabel: String?,
+    /** People in the conference (empty otherwise). */
+    val participants: List<Participant>,
+)
+
+/** One person in a conference call. [key] identifies the underlying Call for split/drop. */
+data class Participant(val key: Int, val label: String?, val canSplit: Boolean, val canDrop: Boolean)
+
+/** Shown briefly after the last connected call finishes. */
+data class EndedCall(
+    val number: String,
+    val name: String?,
+    val durationSec: Long,
+    val account: PhoneAccountHandle?,
 )
 
 /** Bridges Telecom's [Call] objects (main thread only) to Compose via StateFlow. */
@@ -35,6 +54,14 @@ object CallManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val calls = mutableListOf<Call>()
     private val names = mutableMapOf<Call, String>()
+    private val simLabels = mutableMapOf<Call, String>()
+    private val connectedAt = mutableMapOf<Call, Long>()
+    private var endedAtMs = 0L
+
+    private val _ended = MutableStateFlow<EndedCall?>(null)
+    val ended: StateFlow<EndedCall?> = _ended.asStateFlow()
+
+    fun clearEnded() { _ended.value = null }
 
     private val _ui = MutableStateFlow<CallUi?>(null)
     val ui: StateFlow<CallUi?> = _ui.asStateFlow()
@@ -54,8 +81,15 @@ object CallManager {
 
     fun onCallAdded(ctx: Context, call: Call) {
         calls += call
+        _ended.value = null
         call.registerCallback(callback)
         val number = numberOf(call)
+        runCatching {
+            val sims = Sims.list(ctx.applicationContext)
+            val handle = call.details?.accountHandle
+            val i = if (sims.size >= 2 && handle != null) sims.indexOfFirst { it.handle == handle } else -1
+            if (i >= 0) simLabels[call] = ctx.getString(R.string.sim_label, i + 1, sims[i].label)
+        }
         scope.launch {
             Repository.lookupName(ctx.applicationContext, number)?.let { if (call in calls) { names[call] = it; refresh() } }
         }
@@ -64,8 +98,21 @@ object CallManager {
 
     fun onCallRemoved(call: Call) {
         call.unregisterCallback(callback)
+        val connected = connectedAt.remove(call) ?: 0L
+        val wasTop = call.parent == null
+        val label = if (call.children.isNotEmpty()) null else names[call]
+        val handle = runCatching { call.details?.accountHandle }.getOrNull()
+        val number = numberOf(call)
         calls -= call
         names -= call
+        simLabels -= call
+        // Remember a finished conversation so the call screen can offer "call back". A conference's
+        // children are removed right after it, so keep the first one.
+        val now = System.currentTimeMillis()
+        if (wasTop && connected > 0 && topLevel().none(::isLive) && now - endedAtMs > 3000) {
+            endedAtMs = now
+            _ended.value = EndedCall(number, label, ((now - connected) / 1000).coerceAtLeast(0), handle)
+        }
         refresh()
     }
 
@@ -91,6 +138,7 @@ object CallManager {
         if (c.children.isNotEmpty()) "Conference call" else names[c] ?: numberOf(c).ifBlank { "Unknown" }
 
     private fun refresh() {
+        calls.forEach { c -> c.details?.connectTimeMillis?.takeIf { it > 0 }?.let { connectedAt[c] = it } }
         val p = primary()
         _ui.value = p?.let {
             val others = topLevel().filter { o -> o !== it && o.state == Call.STATE_HOLDING }
@@ -105,6 +153,15 @@ object CallManager {
                 isConference = it.children.isNotEmpty(),
                 canHold = it.state == Call.STATE_HOLDING || it.details?.can(Call.Details.CAPABILITY_HOLD) == true,
                 heldLabel = others.firstOrNull()?.let(::labelOf),
+                simLabel = simLabels[it],
+                participants = it.children.map { c ->
+                    Participant(
+                        key = System.identityHashCode(c),
+                        label = names[c] ?: DialUtils.format(numberOf(c)).ifBlank { null },
+                        canSplit = c.details?.can(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE) == true,
+                        canDrop = c.details?.can(Call.Details.CAPABILITY_DISCONNECT_FROM_CONFERENCE) == true,
+                    )
+                },
             )
         }
         if (topLevel().none(::isLive)) CallRecorder.stop()
@@ -123,6 +180,16 @@ object CallManager {
         val c = primary() ?: return
         if (c.state != Call.STATE_RINGING) return
         c.reject(true, text)
+    }
+
+    /** Take one person out of the conference into a private call. */
+    fun splitParticipant(key: Int) {
+        primary()?.children?.firstOrNull { System.identityHashCode(it) == key }?.splitFromConference()
+    }
+
+    /** Remove one person from the conference. */
+    fun dropParticipant(key: Int) {
+        primary()?.children?.firstOrNull { System.identityHashCode(it) == key }?.disconnect()
     }
 
     fun toggleHold() {

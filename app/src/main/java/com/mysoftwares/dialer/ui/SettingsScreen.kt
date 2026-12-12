@@ -32,6 +32,7 @@ import com.mysoftwares.dialer.BuildConfig
 import com.mysoftwares.dialer.data.AppPrefs
 import com.mysoftwares.dialer.data.Sims
 import com.mysoftwares.dialer.recording.RecordingService
+import com.mysoftwares.dialer.update.ReleaseNotes
 import com.mysoftwares.dialer.update.UpdateScheduler
 import java.io.File
 import java.text.SimpleDateFormat
@@ -110,8 +111,12 @@ fun SettingsScreen(modifier: Modifier, onOpenBlocked: () -> Unit, vm: UpdateView
                     UpdateState.Checking -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     UpdateState.UpToDate -> Text(stringResource(R.string.you_re_on_the_latest_version))
                     is UpdateState.Available -> {
-                        Text("Version ${s.info.version} is available", style = MaterialTheme.typography.titleSmall)
-                        if (s.info.notes.isNotBlank()) Text(s.info.notes, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.version_available, s.info.version), style = MaterialTheme.typography.titleSmall)
+                        val notes = remember(s.info) { ReleaseNotes.clean(s.info.notes) }
+                        if (notes.isNotBlank()) {
+                            Text(stringResource(R.string.whats_new), style = MaterialTheme.typography.labelLarge)
+                            Text(notes, style = MaterialTheme.typography.bodySmall)
+                        }
                         Button(onClick = {
                             if (!ctx.packageManager.canRequestPackageInstalls()) {
                                 // One-time grant: "Install unknown apps" for this app.
@@ -120,6 +125,7 @@ fun SettingsScreen(modifier: Modifier, onOpenBlocked: () -> Unit, vm: UpdateView
                                 )
                             } else vm.install(s.info)
                         }) { Text(stringResource(R.string.download_install)) }
+                        TextButton(onClick = { vm.skip(s.info) }) { Text(stringResource(R.string.skip_this_version)) }
                     }
                     is UpdateState.Downloading -> {
                         Text("Downloading… ${(s.progress * 100).toInt()}%")
@@ -170,6 +176,10 @@ fun SettingsScreen(modifier: Modifier, onOpenBlocked: () -> Unit, vm: UpdateView
                 }
             }
         }
+
+        AppearanceCard()
+        DiagnosticsCard()
+        AboutCard()
     }
 
     deleteTarget?.let { f ->
@@ -184,7 +194,7 @@ fun SettingsScreen(modifier: Modifier, onOpenBlocked: () -> Unit, vm: UpdateView
 }
 
 @Composable
-private fun SimRow(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun SimRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected = selected, onClick = onClick)
         Text(label)
@@ -192,7 +202,7 @@ private fun SimRow(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)

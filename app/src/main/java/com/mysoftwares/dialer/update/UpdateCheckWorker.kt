@@ -10,6 +10,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.mysoftwares.dialer.MainActivity
 import com.mysoftwares.dialer.R
+import com.mysoftwares.dialer.data.AppPrefs
 
 /** Daily background check; posts a notification when a newer release exists. */
 class UpdateCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
@@ -19,6 +20,8 @@ class UpdateCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         } catch (e: Exception) {
             return Result.retry()
         } ?: return Result.success()
+        // The user chose "Skip this version": stay quiet (a manual check still offers it).
+        if (AppPrefs.skippedVersion(applicationContext) == info.version) return Result.success()
 
         val nm = applicationContext.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_LOW))

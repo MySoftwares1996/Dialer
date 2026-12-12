@@ -31,6 +31,11 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     /** Re-run whatever failed last: the download/install if we had one, otherwise the check. */
     fun retry() { lastInfo?.let { install(it) } ?: check() }
 
+    fun skip(info: UpdateInfo) {
+        AppPrefs.setSkippedVersion(getApplication(), info.version)
+        _state.value = UpdateState.Idle
+    }
+
     fun check() {
         _state.value = UpdateState.Checking
         viewModelScope.launch {
