@@ -11,6 +11,10 @@ on:
       version:
         description: "Version to release, e.g. 1.0.0"
         required: true
+      dry_run:
+        description: "Build and test only: nothing is published (the APK is kept as a run artifact)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -106,7 +110,16 @@ jobs:
           fi
           ls -l dist
 
+      - name: Keep the build (dry run)
+        if: github.event.inputs.dry_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dialer-${{ steps.v.outputs.name }}-dry-run
+          path: dist/*.apk
+          retention-days: 7
+
       - name: Publish GitHub Release
+        if: github.event.inputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
