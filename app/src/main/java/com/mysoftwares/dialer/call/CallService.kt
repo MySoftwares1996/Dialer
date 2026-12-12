@@ -29,6 +29,7 @@ class CallService : InCallService() {
         CallManager.onCallRemoved(call)
     }
 
+    @Deprecated("Superseded by CallEndpoint on API 34+")
     override fun onCallAudioStateChanged(audioState: CallAudioState?) {
         CallManager.updateAudio(audioState)
     }
