@@ -212,12 +212,13 @@ export function IconBtn({icon, label, onPress, color, size = 24, bg}: {icon: Ico
 }
 
 /** Rounded search field with a magnifier and a clear button. */
-export function SearchBar({value, onChange, placeholder}: {value: string; onChange: (v: string) => void; placeholder: string}) {
+export function SearchBar({value, onChange, placeholder, inputRef}: {value: string; onChange: (v: string) => void; placeholder: string; inputRef?: React.Ref<TextInput>}) {
   const t = useTheme();
   return (
     <View style={{flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginVertical: 6, paddingLeft: 14, borderRadius: 28, backgroundColor: t.surfaceAlt, height: 48}}>
       <Icon name="search" size={20} color={t.sub} />
       <TextInput
+        ref={inputRef}
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}

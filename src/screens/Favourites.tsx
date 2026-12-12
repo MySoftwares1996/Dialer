@@ -3,6 +3,7 @@ import {Pressable, ScrollView, Text, View, useWindowDimensions} from 'react-nati
 import {Avatar, Chip, Empty, IconBtn, Muted, Section, Sheet} from '../components/ui';
 import {Icon} from '../components/Icon';
 import {Tap} from '../components/Tap';
+import {BAR_SPACE, useBar} from '../components/GlassBar';
 import {ContactSheet} from './ContactSheet';
 import {useData} from '../data';
 import {useDial} from '../dialing';
@@ -34,6 +35,7 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
     if (ok) reload();
     else toast('Allow contacts access to change favourites.');
   };
+  const {onScroll} = useBar();
   const keyOf = (n: string) => DIGITS.find(d => get(`speed_${d}`) === n);
 
   const menuItem = (label: string, icon: Parameters<typeof Icon>[0]['name'], onPress: () => void, color?: string) => (
@@ -44,7 +46,7 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
   );
 
   return (
-    <ScrollView contentContainerStyle={{paddingHorizontal: 8, paddingBottom: 24}}>
+    <ScrollView onScroll={onScroll} scrollEventThrottle={32} contentContainerStyle={{paddingHorizontal: 8, paddingBottom: BAR_SPACE}}>
       {favs.length === 0 ? <Empty text="No favourites yet. Tap + to pick contacts, then tap ☆ on their page." /> : null}
       <View style={{flexDirection: 'row', flexWrap: 'wrap'}}>
         {favs.map(p => {

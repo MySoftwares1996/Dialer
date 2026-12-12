@@ -3,6 +3,7 @@ import {Pressable, Text, TextInput, View, useWindowDimensions} from 'react-nativ
 import {Avatar, Dialog, Muted} from '../components/ui';
 import {Icon} from '../components/Icon';
 import {Tap} from '../components/Tap';
+import {BAR_SPACE} from '../components/GlassBar';
 import {useData} from '../data';
 import {useDial} from '../dialing';
 import {Native} from '../native';
@@ -148,7 +149,7 @@ export function KeypadScreen({request}: {request?: {number: string; seq: number}
   );
 
   return (
-    <View style={{flex: 1, flexDirection: landscape ? 'row' : 'column', paddingBottom: 10}}>
+    <View style={{flex: 1, flexDirection: landscape ? 'row' : 'column', paddingBottom: BAR_SPACE - 8}}>
       {display}
       <View style={{justifyContent: 'center', paddingHorizontal: 8}}>{pad}</View>
       <Dialog visible={speedAsk !== null} title="Speed dial" confirm="OK" onConfirm={() => setSpeedAsk(null)} onCancel={() => setSpeedAsk(null)}>

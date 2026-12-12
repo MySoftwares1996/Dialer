@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Animated, BackHandler, Easing, Pressable, SafeAreaView, StatusBar, Text, View, useWindowDimensions} from 'react-native';
 import {DataProvider} from './data';
 import {DialProvider} from './dialing';
@@ -7,7 +7,8 @@ import {CALL_STATE, Native, onNative} from './native';
 import {P} from './permissions';
 import {loadPrefs, setPref, usePrefs} from './prefs';
 import {useTheme} from './theme';
-import {Icon, IconName} from './components/Icon';
+import {Icon} from './components/Icon';
+import {BarTab, useGlassBar} from './components/GlassBar';
 import {IconBtn} from './components/ui';
 import {FavouritesScreen} from './screens/Favourites';
 import {RecentsScreen} from './screens/Recents';
@@ -19,11 +20,11 @@ import {formatNumber, isBlankNumber} from './logic/dial';
 
 /** Must match MainActivity.TAB_* (notifications open a tab by number). */
 export const TAB = {FAVOURITES: 0, RECENTS: 1, CONTACTS: 2, KEYPAD: 3, SETTINGS: 4, BLOCKED: 5};
-const NAV: [number, IconName, string][] = [
-  [TAB.FAVOURITES, 'star', 'Favourites'],
-  [TAB.RECENTS, 'clock', 'Recents'],
-  [TAB.CONTACTS, 'user', 'Contacts'],
-  [TAB.KEYPAD, 'keypad', 'Keypad'],
+const NAV: BarTab[] = [
+  {id: TAB.FAVOURITES, icon: 'star', activeIcon: 'starFilled', label: 'Favourites'},
+  {id: TAB.RECENTS, icon: 'clock', label: 'Recents', search: true},
+  {id: TAB.CONTACTS, icon: 'user', label: 'Contacts', search: true},
+  {id: TAB.KEYPAD, icon: 'keypad', label: 'Keypad'},
 ];
 const TITLES = ['Favourites', 'Recents', 'Contacts', 'Keypad'];
 
@@ -81,6 +82,12 @@ function Main({dial, tab}: LaunchProps) {
       Animated.timing(slide, {toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
     }
   };
+  // Stable for the memoised tab bar; always runs the latest `go`.
+  const goRef = useRef(go);
+  goRef.current = go;
+  const select = useCallback((id: number) => goRef.current(id), []);
+  const {bar, scope} = useGlassBar(NAV, current, select);
+
   const closeSettings = () => {
     Animated.timing(slide, {toValue: 1, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(() => setSettings(null));
   };
@@ -174,34 +181,17 @@ function Main({dial, tab}: LaunchProps) {
 
       {/* Tabs stay mounted after their first visit: switching back is instant and keeps the scroll position. */}
       <Animated.View style={{flex: 1, opacity: fade}}>
-        {NAV.map(([id]) =>
+        {NAV.map(({id}) =>
           visited.has(id) ? (
             <View key={id} style={{flex: 1, display: id === current ? 'flex' : 'none'}}>
-              {screen(id)}
+              {scope(id, screen(id))}
             </View>
           ) : null,
         )}
       </Animated.View>
 
-      <View style={{flexDirection: 'row', backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.line, paddingTop: 8, paddingBottom: 10}}>
-        {NAV.map(([id, icon, label]) => {
-          const on = id === current;
-          return (
-            <Pressable
-              key={id}
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{selected: on}}
-              onPress={() => go(id)}
-              style={{flex: 1, alignItems: 'center'}}>
-              <View style={{backgroundColor: on ? t.primary + '30' : 'transparent', borderRadius: 16, paddingHorizontal: 20, paddingVertical: 4}}>
-                <Icon name={on && icon === 'star' ? 'starFilled' : icon} size={24} color={on ? t.primary : t.sub} />
-              </View>
-              <Text style={{fontSize: 12, marginTop: 4, color: on ? t.text : t.sub, fontWeight: on ? '700' : '400'}}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {/* Floating glass tab bar: shrinks to a pill while you scroll down, comes back when you scroll up. */}
+      {bar}
 
       {settings ? (
         <Animated.View

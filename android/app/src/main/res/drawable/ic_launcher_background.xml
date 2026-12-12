@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- iOS-style launcher background: a bright green that deepens towards the bottom (visible area is 18..90). -->
+<!-- Launcher background: the supplied icon's green, #8DFF73 at the top to #0AD318 at the bottom
+     (the launcher shows the centre 72x72 of this 108x108 canvas). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
@@ -8,7 +9,7 @@
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear"
                 android:startX="54" android:startY="18" android:endX="54" android:endY="90"
-                android:startColor="#64F67E" android:endColor="#0EBE36" />
+                android:startColor="#8DFF73" android:endColor="#0AD318" />
         </aapt:attr>
     </path>
 </vector>

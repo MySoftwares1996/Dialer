@@ -1,5 +1,5 @@
-import React, {memo, useCallback, useDeferredValue, useMemo, useState} from 'react';
-import {FlatList, Text, View} from 'react-native';
+import React, {memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import {FlatList, Text, TextInput, View} from 'react-native';
 import {Avatar, Empty, IconBtn, Row, SearchBar} from '../components/ui';
 import {PermissionCard} from './PermissionCard';
 import {ContactSheet} from './ContactSheet';
@@ -10,6 +10,7 @@ import {useTheme} from '../theme';
 import {ContactPerson, toPeople} from '../logic/contacts';
 import {digitsOnly, formatNumber} from '../logic/dial';
 import {LIST_PERF} from '../components/listPerf';
+import {BAR_SPACE, useBar} from '../components/GlassBar';
 
 const PersonRow = memo(function PersonRow({p, onOpen, onCall}: {p: ContactPerson; onOpen: (id: number) => void; onCall: (n: string) => void}) {
   const t = useTheme();
@@ -42,9 +43,19 @@ export function ContactsScreen() {
   }, [people, deferred]);
   const onOpen = useCallback((id: number) => setOpenId(id), []);
 
+  // The shrunken tab bar's search button: jump to the top and open the keyboard on the search field.
+  const {onScroll, searchSeq} = useBar();
+  const listRef = useRef<FlatList<ContactPerson>>(null);
+  const searchRef = useRef<TextInput>(null);
+  useEffect(() => {
+    if (!searchSeq) return;
+    listRef.current?.scrollToOffset({offset: 0, animated: true});
+    searchRef.current?.focus();
+  }, [searchSeq]);
+
   return (
     <View style={{flex: 1}}>
-      <SearchBar value={query} onChange={setQuery} placeholder="Search contacts" />
+      <SearchBar value={query} onChange={setQuery} placeholder="Search contacts" inputRef={searchRef} />
       {!perm.granted ? (
         <PermissionCard
           title="Allow contacts access"
@@ -57,10 +68,13 @@ export function ContactsScreen() {
       ) : (
         <FlatList
           {...LIST_PERF}
+          ref={listRef}
           data={filtered}
           keyExtractor={p => String(p.contactId)}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{paddingBottom: 24}}
+          onScroll={onScroll}
+          scrollEventThrottle={32}
+          contentContainerStyle={{paddingBottom: BAR_SPACE}}
           renderItem={({item}) => <PersonRow p={item} onOpen={onOpen} onCall={call} />}
         />
       )}

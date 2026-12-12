@@ -1,9 +1,10 @@
-import React, {memo, useCallback, useDeferredValue, useMemo, useState} from 'react';
-import {FlatList, LayoutAnimation, Pressable, Text, View} from 'react-native';
+import React, {memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import {FlatList, LayoutAnimation, Pressable, Text, TextInput, View} from 'react-native';
 import {ActionIcon, Avatar, Dialog, Empty, IconBtn, PillTabs, Row, Section, SearchBar, Sheet} from '../components/ui';
 import {CallTypeIcon} from '../components/CallTypeIcon';
 import {SwipeRow} from '../components/SwipeRow';
 import {LIST_PERF} from '../components/listPerf';
+import {BAR_SPACE, useBar} from '../components/GlassBar';
 import {PermissionCard} from './PermissionCard';
 import {useData} from '../data';
 import {useDial} from '../dialing';
@@ -58,6 +59,16 @@ export function RecentsScreen() {
   }, [recents, missedOnly, deferred, index]);
   const rows = useMemo(() => toRows(groups, Date.now()), [groups]);
 
+  // The shrunken tab bar's search button: jump to the top and open the keyboard on the search field.
+  const {onScroll, searchSeq} = useBar();
+  const listRef = useRef<FlatList<ReturnType<typeof toRows>[number]>>(null);
+  const searchRef = useRef<TextInput>(null);
+  useEffect(() => {
+    if (!searchSeq) return;
+    listRef.current?.scrollToOffset({offset: 0, animated: true});
+    searchRef.current?.focus();
+  }, [searchSeq]);
+
   const toggle = useCallback((id: number) => {
     smooth();
     setOpenId(cur => (cur === id ? null : id));
@@ -65,7 +76,7 @@ export function RecentsScreen() {
 
   return (
     <View style={{flex: 1}}>
-      <SearchBar value={query} onChange={setQuery} placeholder="Search calls" />
+      <SearchBar value={query} onChange={setQuery} placeholder="Search calls" inputRef={searchRef} />
       <PillTabs options={['All', 'Missed']} selected={missedOnly ? 1 : 0} onSelect={i => { smooth(); setMissedOnly(i === 1); }} />
       {!perm.granted ? (
         <PermissionCard
@@ -79,10 +90,13 @@ export function RecentsScreen() {
       ) : (
         <FlatList
           {...LIST_PERF}
+          ref={listRef}
           data={rows}
           extraData={openId}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{paddingBottom: 24}}
+          onScroll={onScroll}
+          scrollEventThrottle={32}
+          contentContainerStyle={{paddingBottom: BAR_SPACE}}
           keyExtractor={r => (r.kind === 'header' ? `h-${r.bucket}` : `g-${r.group.latest.id}`)}
           renderItem={({item}) =>
             item.kind === 'header' ? (
