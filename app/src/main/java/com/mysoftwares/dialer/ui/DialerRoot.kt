@@ -11,7 +11,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -135,31 +136,36 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
     }
 }
 
-/** Flat edge-to-edge bar attached to the bottom; the selected item keeps a soft highlight. */
+/** Dark floating capsule; only the selected tab expands to show its label in a bright pill. */
 @Composable
 private fun FloatingNav(selected: Int, onSelect: (Int) -> Unit) {
-    val primary = MaterialTheme.colorScheme.primary
+    val accent = Color(0xFF5AC8FA)
+    val onAccent = Color(0xFF0B1030)
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 3.dp,
+        modifier = Modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(),
+        shape = RoundedCornerShape(32.dp),
+        color = Color(0xFF14172F),
+        shadowElevation = 8.dp,
     ) {
-        Column {
-            HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-            // Insets inside the surface so the bar colour extends under the gesture area.
-            Row(Modifier.navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
-                NAV.forEach { item ->
-                    val isSel = selected == item.tab
-                    val tint = if (isSel) primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
-                            .background(if (isSel) primary.copy(alpha = 0.16f) else Color.Transparent)
-                            .clickable { onSelect(item.tab) }
-                            .padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(item.icon, item.label, tint = tint, modifier = Modifier.size(26.dp))
-                        Text(item.label, color = tint, fontSize = 12.sp, maxLines = 1)
+        Row(
+            Modifier.padding(8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NAV.forEach { item ->
+                val isSel = selected == item.tab
+                Row(
+                    Modifier.clip(RoundedCornerShape(24.dp))
+                        .background(if (isSel) accent else Color.Transparent)
+                        .clickable { onSelect(item.tab) }
+                        .animateContentSize()
+                        .padding(horizontal = if (isSel) 16.dp else 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(item.icon, item.label, tint = if (isSel) onAccent else Color(0xFFAEB3D6), modifier = Modifier.size(26.dp))
+                    if (isSel) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(item.label, color = onAccent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
                     }
                 }
             }
