@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {ActivityIndicator, Text, View} from 'react-native';
-import {ActionIcon, Avatar, Btn, Muted, Row, Section, Sheet} from '../components/ui';
+import {ActionIcon, Avatar, Btn, IconBtn, Muted, Row, Section, Sheet} from '../components/ui';
+import {CallTypeIcon} from '../components/CallTypeIcon';
 import {useData} from '../data';
 import {useDial} from '../dialing';
 import {Native} from '../native';
@@ -11,7 +12,7 @@ import {useTheme} from '../theme';
 import type {ContactDetails} from '../logic/contacts';
 import {formatNumber, sameNumber} from '../logic/dial';
 import {formatDateTime, formatDuration, relativeTime} from '../logic/format';
-import {isMissed, typeLabel} from '../logic/recents';
+import {typeLabel} from '../logic/recents';
 
 export function ContactSheet({contactId, onClose}: {contactId: number | null; onClose: () => void}) {
   const t = useTheme();
@@ -65,25 +66,23 @@ export function ContactSheet({contactId, onClose}: {contactId: number | null; on
             <Avatar name={d.name} uri={d.photoUri} size={88} />
             <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 12}}>
               <Text style={{color: t.text, fontSize: 26}}>{d.name}</Text>
-              <Text accessibilityRole="button" accessibilityLabel="Favourite" onPress={toggleStar} style={{fontSize: 26, marginLeft: 10, color: starred ? t.star : t.sub}}>
-                {starred ? '★' : '☆'}
-              </Text>
+              <IconBtn icon={starred ? 'starFilled' : 'star'} label={starred ? 'Remove from favourites' : 'Add to favourites'} color={starred ? t.star : t.sub} onPress={toggleStar} />
             </View>
             {d.company ? <Muted>{d.company}</Muted> : null}
             {history[0] ? <Muted>{`Last call: ${typeLabel(history[0].type)} · ${relativeTime(history[0].date)}`}</Muted> : null}
           </View>
 
           <View style={{flexDirection: 'row', justifyContent: 'space-evenly', marginVertical: 14}}>
-            <ActionIcon icon="📞" label="Call" disabled={!first} onPress={() => first && call(first)} />
-            <ActionIcon icon="✉️" label="Message" disabled={!first} onPress={() => first && Native.sendSms(first)} />
-            <ActionIcon icon="✏️" label="Edit" onPress={() => Native.editContact(d.contactId)} />
+            <ActionIcon icon="phone" label="Call" disabled={!first} onPress={() => first && call(first)} />
+            <ActionIcon icon="message" label="Message" disabled={!first} onPress={() => first && Native.sendSms(first)} />
+            <ActionIcon icon="edit" label="Edit" onPress={() => Native.editContact(d.contactId)} />
             <ActionIcon
-              icon="📤"
+              icon="share"
               label="Share"
               onPress={() => Native.shareText([d.name, ...d.phones.map(p => p.value), ...d.emails.map(e => e.value)].join('\n'))}
             />
             <ActionIcon
-              icon="⛔"
+              icon="block"
               label="Block"
               disabled={!first}
               onPress={() =>
@@ -104,8 +103,8 @@ export function ContactSheet({contactId, onClose}: {contactId: number | null; on
               onPress={() => call(ph.value)}
               right={
                 <View style={{flexDirection: 'row'}}>
-                  <ActionIcon icon="✉️" label="Message" onPress={() => Native.sendSms(ph.value)} />
-                  <ActionIcon icon="📞" label="Call" onPress={() => call(ph.value)} />
+                  <IconBtn icon="message" label="Message" color={t.primary} onPress={() => Native.sendSms(ph.value)} />
+                  <IconBtn icon="phone" label="Call" color={t.green} onPress={() => call(ph.value)} />
                 </View>
               }
             />
@@ -119,7 +118,7 @@ export function ContactSheet({contactId, onClose}: {contactId: number | null; on
           {history.map(h => (
             <Row
               key={h.id}
-              left={<Text style={{color: isMissed(h.type) ? t.missed : t.text, fontSize: 18}}>{h.type === 2 ? '↗' : h.type === 1 ? '↙' : '↘'}</Text>}
+              left={<CallTypeIcon type={h.type} />}
               title={formatDateTime(h.date)}
               right={<Text style={{color: t.sub}}>{h.durationSec > 0 ? formatDuration(h.durationSec) : '—'}</Text>}
             />

@@ -1,8 +1,10 @@
 import React from 'react';
 import {
-  Image, Modal, Pressable, ScrollView, StyleProp, Text, TextStyle, View, ViewStyle, useWindowDimensions,
+  Image, Modal, Pressable, ScrollView, StyleProp, Text, TextInput, TextStyle, View, ViewStyle, useWindowDimensions,
 } from 'react-native';
 import {useTheme} from '../theme';
+import {Icon, IconName} from './Icon';
+import {Tap} from './Tap';
 
 /** Round contact photo, or the name's first letter when there is none. */
 export function Avatar({name, uri, size = 44}: {name: string; uri?: string | null; size?: number}) {
@@ -176,17 +178,54 @@ export function Dialog({
   );
 }
 
-export function ActionIcon({icon, label, onPress, color, disabled}: {icon: string; label: string; onPress: () => void; color?: string; disabled?: boolean}) {
+/** Round icon with a caption underneath (Call / Message / History…). */
+export function ActionIcon({icon, label, onPress, color, disabled}: {icon: IconName; label: string; onPress: () => void; color?: string; disabled?: boolean}) {
   const t = useTheme();
   return (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      style={{alignItems: 'center', paddingHorizontal: 8, paddingVertical: 6, opacity: disabled ? 0.4 : 1, maxWidth: 84}}>
-      <Text style={{fontSize: 22, color: color ?? t.primary}}>{icon}</Text>
-      <Text style={{fontSize: 12, color: t.text, textAlign: 'center', marginTop: 2}} numberOfLines={2}>{label}</Text>
-    </Pressable>
+      style={{alignItems: 'center', paddingHorizontal: 6, paddingVertical: 4, opacity: disabled ? 0.4 : 1, width: 76}}>
+      <View style={{width: 48, height: 48, borderRadius: 24, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', elevation: 1}}>
+        <Icon name={icon} size={22} color={color ?? t.primary} />
+      </View>
+      <Text style={{fontSize: 12, color: t.text, textAlign: 'center', marginTop: 5}} numberOfLines={1}>{label}</Text>
+    </Tap>
+  );
+}
+
+/** Plain round icon button (48dp touch target). */
+export function IconBtn({icon, label, onPress, color, size = 24, bg}: {icon: IconName; label: string; onPress: () => void; color?: string; size?: number; bg?: string}) {
+  const t = useTheme();
+  return (
+    <Tap
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      style={{width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: bg ?? 'transparent'}}>
+      <Icon name={icon} size={size} color={color ?? t.text} />
+    </Tap>
+  );
+}
+
+/** Rounded search field with a magnifier and a clear button. */
+export function SearchBar({value, onChange, placeholder}: {value: string; onChange: (v: string) => void; placeholder: string}) {
+  const t = useTheme();
+  return (
+    <View style={{flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginVertical: 6, paddingLeft: 14, borderRadius: 28, backgroundColor: t.surfaceAlt, height: 48}}>
+      <Icon name="search" size={20} color={t.sub} />
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={t.sub}
+        accessibilityLabel={placeholder}
+        style={{flex: 1, color: t.text, fontSize: 16, paddingHorizontal: 10}}
+      />
+      {value ? <IconBtn icon="close" label="Clear search" size={20} color={t.sub} onPress={() => onChange('')} /> : null}
+    </View>
   );
 }

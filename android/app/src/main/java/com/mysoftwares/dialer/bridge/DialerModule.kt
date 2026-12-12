@@ -333,7 +333,14 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
             apkName = o.getString("apkName"), sizeBytes = o.optLong("sizeBytes"),
             sha256Url = if (o.isNull("sha256Url")) null else o.getString("sha256Url"),
         )
-        UpdateManager(rc).downloadAndInstall(info) { BridgeEvents.emit("updateProgress", it.toString()) }
+        var lastPercent = -1
+        UpdateManager(rc).downloadAndInstall(info) { p ->
+            val percent = (p * 100).toInt()
+            if (percent != lastPercent) { // at most 101 events per download, not one per 64 KB chunk
+                lastPercent = percent
+                BridgeEvents.emit("updateProgress", (percent / 100.0).toString())
+            }
+        }
         true
     }
 

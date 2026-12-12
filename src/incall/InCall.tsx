@@ -1,5 +1,5 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {BackHandler, Modal, Pressable, ScrollView, StatusBar, Text, TextInput, View, useWindowDimensions} from 'react-native';
+import React, {memo, useEffect, useRef, useState} from 'react';
+import {Modal, Pressable, ScrollView, StatusBar, Text, TextInput, View, useWindowDimensions} from 'react-native';
 import {useCallState} from '../calls';
 import {CALL_STATE, CallUi, EndedCall, Native, ROUTE} from '../native';
 import {P, ask} from '../permissions';
@@ -8,22 +8,16 @@ import {BLACK} from '../theme';
 import {toast} from '../toast';
 import {formatDuration, formatElapsed} from '../logic/format';
 import {formatNumber, isBlankNumber} from '../logic/dial';
+import {Icon, IconName} from '../components/Icon';
+import {Tap} from '../components/Tap';
 
 const QUICK_REPLIES = ["Can't talk now. I'll call you back.", "I'm on my way.", "I'm in a meeting.", 'Call me later?'];
 
 /** The full-screen call UI hosted by InCallActivity (black theme, works over the lock screen). */
 export default function InCallRoot() {
   const {ui, audio, ended, recording} = useCallState();
-  const [, setTick] = useState(0);
-
   useEffect(() => {
     loadPrefs();
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => false);
-    const id = setInterval(() => setTick(x => x + 1), 1000);
-    return () => {
-      sub.remove();
-      clearInterval(id);
-    };
   }, []);
 
   // Nothing left to show: let the activity go.
@@ -48,35 +42,48 @@ export default function InCallRoot() {
 
 const W = '#FFFFFF';
 
-function Caller({ui, status}: {ui: CallUi; status: string}) {
+/** The call timer redraws only itself once a second, not the whole call screen. */
+const Elapsed = memo(function Elapsed({since}: {since: number}) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return <Text style={{color: BLACK.dim, fontSize: 16, marginTop: 8}}>{formatElapsed(now - since)}</Text>;
+});
+
+function Caller({ui, status}: {ui: CallUi; status: string | number}) {
   const priv = isBlankNumber(ui.number);
   const title = ui.isConference ? 'Conference call' : ui.name ?? (priv ? 'Private number' : formatNumber(ui.number));
   return (
     <View style={{alignItems: 'center', paddingTop: 48, paddingHorizontal: 24}}>
       <View style={{width: 96, height: 96, borderRadius: 48, backgroundColor: BLACK.btn, alignItems: 'center', justifyContent: 'center'}}>
-        <Text style={{color: W, fontSize: 40}}>{ui.isConference ? '👥' : (ui.name ?? '#').charAt(0).toUpperCase()}</Text>
+        {ui.isConference || !ui.name ? <Icon name={ui.isConference ? 'people' : 'user'} size={44} color={W} /> : <Text style={{color: W, fontSize: 40}}>{ui.name.charAt(0).toUpperCase()}</Text>}
       </View>
       <Text style={{color: W, fontSize: 30, marginTop: 18, textAlign: 'center'}} numberOfLines={2}>{title}</Text>
       {ui.name && !priv ? <Text style={{color: BLACK.dim, fontSize: 16, marginTop: 4}}>{formatNumber(ui.number)}</Text> : null}
-      <Text style={{color: BLACK.dim, fontSize: 16, marginTop: 8}}>{status}</Text>
+      {typeof status === 'number' ? <Elapsed since={status} /> : <Text style={{color: BLACK.dim, fontSize: 16, marginTop: 8}}>{status}</Text>}
       {ui.simLabel ? <Text style={{color: BLACK.dim, fontSize: 13, marginTop: 4}}>{ui.simLabel}</Text> : null}
       {ui.heldLabel ? <Text style={{color: '#F5C542', fontSize: 14, marginTop: 6}}>{`On hold: ${ui.heldLabel}`}</Text> : null}
     </View>
   );
 }
 
-function Round({icon, label, onPress, bg = BLACK.btn, size, active, disabled}: {icon: string; label?: string; onPress: () => void; bg?: string; size: number; active?: boolean; disabled?: boolean}) {
+function Round({icon, label, onPress, bg = BLACK.btn, size, active, disabled}: {icon: IconName | string; label?: string; onPress: () => void; bg?: string; size: number; active?: boolean; disabled?: boolean}) {
+  const isIcon = icon.length > 1;
+  const fg = active ? '#000' : W;
   return (
-    <View style={{alignItems: 'center', margin: 10, width: size + 24, opacity: disabled ? 0.35 : 1}}>
-      <Pressable
+    <View style={{alignItems: 'center', margin: 9, width: size + 24, opacity: disabled ? 0.35 : 1}}>
+      <Tap
         accessibilityRole="button"
         accessibilityLabel={label ?? icon}
         disabled={disabled}
         onPress={onPress}
+        scaleTo={0.9}
         style={{width: size, height: size, borderRadius: size / 2, backgroundColor: active ? W : bg, alignItems: 'center', justifyContent: 'center'}}>
-        <Text style={{fontSize: size * 0.4, color: active ? '#000' : W}}>{icon}</Text>
-      </Pressable>
-      {label ? <Text style={{color: W, fontSize: 12, marginTop: 6, textAlign: 'center'}}>{label}</Text> : null}
+        {isIcon ? <Icon name={icon as IconName} size={size * 0.42} color={fg} /> : <Text style={{fontSize: size * 0.42, color: fg}}>{icon}</Text>}
+      </Tap>
+      {label ? <Text style={{color: W, fontSize: 12.5, marginTop: 6, textAlign: 'center'}}>{label}</Text> : null}
     </View>
   );
 }
@@ -105,12 +112,12 @@ function Ringing({ui}: {ui: CallUi}) {
       <View style={{paddingBottom: 48}}>
         {!isBlankNumber(ui.number) ? (
           <Pressable onPress={() => setReply(true)} style={{alignSelf: 'center', marginBottom: 24, padding: 10}}>
-            <Text style={{color: W, fontSize: 15}}>✉️  Reply with message</Text>
+            <View style={{flexDirection: 'row', alignItems: 'center'}}><Icon name="message" size={18} color={W} /><Text style={{color: W, fontSize: 15, marginLeft: 8}}>Reply with message</Text></View>
           </Pressable>
         ) : null}
         <View style={{flexDirection: 'row', justifyContent: 'space-evenly'}}>
-          <Round icon="✕" label="Decline" bg="#E5453A" size={size} onPress={() => Native.hangUp()} />
-          <Round icon="📞" label="Answer" bg="#1B8A4B" size={size} onPress={() => Native.answer()} />
+          <Round icon="phoneEnd" label="Decline" bg="#E5453A" size={size} onPress={() => Native.hangUp()} />
+          <Round icon="phone" label="Answer" bg="#1B8A4B" size={size} onPress={() => Native.answer()} />
         </View>
       </View>
       <Modal visible={reply} transparent animationType="slide" onRequestClose={() => setReply(false)}>
@@ -156,7 +163,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
         : ui.state === CALL_STATE.DISCONNECTING || ui.state === CALL_STATE.DISCONNECTED
           ? 'Ending…'
           : ui.connectTimeMs > 0
-            ? formatElapsed(Date.now() - ui.connectTimeMs)
+            ? ui.connectTimeMs
             : 'Connected';
   const hasExtraRoutes = (audioMask & (ROUTE.BLUETOOTH | ROUTE.WIRED)) !== 0;
 
@@ -180,21 +187,21 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
 
   const controls = (
     <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', maxWidth: (size + 44) * 3}}>
-      <Round icon={muted ? '🔇' : '🎙️'} label={muted ? 'Unmute' : 'Mute'} size={size} active={muted} onPress={() => Native.setMuted(!muted)} />
-      <Round icon="⌨️" label="Keypad" size={size} active={pad} onPress={() => setPad(p => !p)} />
-      <Round icon={hasExtraRoutes ? '🎧' : '🔊'} label={routeName(audioRoute)} size={size} active={audioRoute === ROUTE.SPEAKER} onPress={speaker} />
-      <Round icon="➕" label="Add call" size={size} disabled={!active} onPress={() => Native.openKeypad()} />
+      <Round icon={muted ? 'micOff' : 'mic'} label={muted ? 'Unmute' : 'Mute'} size={size} active={muted} onPress={() => Native.setMuted(!muted)} />
+      <Round icon="keypad" label="Keypad" size={size} active={pad} onPress={() => setPad(p => !p)} />
+      <Round icon={audioRoute === ROUTE.BLUETOOTH ? 'bluetooth' : audioRoute === ROUTE.WIRED ? 'headset' : 'speaker'} label={routeName(audioRoute)} size={size} active={audioRoute === ROUTE.SPEAKER} onPress={speaker} />
+      <Round icon="plus" label="Add call" size={size} disabled={!active} onPress={() => Native.openKeypad()} />
       {ui.canMerge ? (
-        <Round icon="🔀" label="Merge" size={size} onPress={() => Native.merge()} />
+        <Round icon="merge" label="Merge" size={size} onPress={() => Native.merge()} />
       ) : ui.callCount > 1 ? (
-        <Round icon="🔁" label="Swap" size={size} onPress={() => Native.swap()} />
+        <Round icon="swap" label="Swap" size={size} onPress={() => Native.swap()} />
       ) : (
-        <Round icon="⏸" label={ui.state === CALL_STATE.HOLDING ? 'Resume' : 'Hold'} size={size} active={ui.state === CALL_STATE.HOLDING} disabled={!ui.canHold} onPress={() => Native.toggleHold()} />
+        <Round icon="pause" label={ui.state === CALL_STATE.HOLDING ? 'Resume' : 'Hold'} size={size} active={ui.state === CALL_STATE.HOLDING} disabled={!ui.canHold} onPress={() => Native.toggleHold()} />
       )}
       {ui.isConference ? (
-        <Round icon="👥" label="Participants" size={size} onPress={() => setPeople(true)} />
+        <Round icon="people" label="Participants" size={size} onPress={() => setPeople(true)} />
       ) : (
-        <Round icon="⏺" label={recording ? 'Stop rec' : 'Record'} size={size} active={recording} disabled={!active} onPress={record} />
+        <Round icon="record" label={recording ? 'Stop rec' : 'Record'} size={size} active={recording} disabled={!active} onPress={record} />
       )}
     </View>
   );
@@ -220,7 +227,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       </View>
       <View style={{alignItems: 'center', paddingBottom: 36, flex: landscape ? 1 : undefined, justifyContent: 'center'}}>
         {pad ? keypad : controls}
-        <Round icon="✆" label="End call" bg="#E5453A" size={size + 6} onPress={() => Native.hangUp()} />
+        <Round icon="phoneEnd" label="End call" bg="#E5453A" size={size + 6} onPress={() => Native.hangUp()} />
       </View>
 
       <Modal visible={routes} transparent animationType="fade" onRequestClose={() => setRoutes(false)}>
@@ -295,10 +302,10 @@ function Ended({e}: {e: EndedCall}) {
       <Text style={{color: W, fontSize: 28, marginTop: 8, textAlign: 'center'}}>{e.name ?? (has ? formatNumber(e.number) : 'Private number')}</Text>
       <Text style={{color: BLACK.dim, fontSize: 16, marginTop: 6}}>{formatDuration(e.durationSec)}</Text>
       <View style={{flexDirection: 'row', marginTop: 36}}>
-        {has ? <Round icon="📞" label="Call back" bg="#1B8A4B" size={60} onPress={() => { stop(); Native.clearEnded(); Native.placeCall(e.number, e.simId); }} /> : null}
-        {has ? <Round icon="✉️" label="Message" size={60} onPress={() => { stop(); Native.sendSms(e.number); }} /> : null}
-        {has && !e.name ? <Round icon="👤" label="Add contact" size={60} onPress={() => { stop(); Native.addToContacts(e.number); }} /> : null}
-        <Round icon="✕" label="Close" size={60} onPress={close} />
+        {has ? <Round icon="phone" label="Call back" bg="#1B8A4B" size={60} onPress={() => { stop(); Native.clearEnded(); Native.placeCall(e.number, e.simId); }} /> : null}
+        {has ? <Round icon="message" label="Message" size={60} onPress={() => { stop(); Native.sendSms(e.number); }} /> : null}
+        {has && !e.name ? <Round icon="userPlus" label="Add contact" size={60} onPress={() => { stop(); Native.addToContacts(e.number); }} /> : null}
+        <Round icon="close" label="Close" size={60} onPress={close} />
       </View>
     </Pressable>
   );

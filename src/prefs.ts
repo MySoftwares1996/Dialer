@@ -16,6 +16,7 @@ export const PREF_DEFAULTS = {
   big_buttons: false,
   speak_caller: false,
   retention_days: 0,
+  onboarded: false,
   default_sim: null as string | null,
   skipped_version: null as string | null,
   update_error: null as string | null,

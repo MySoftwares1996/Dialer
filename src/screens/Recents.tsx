@@ -1,7 +1,9 @@
-import React, {useMemo, useState} from 'react';
-import {FlatList, Text, TextInput, View} from 'react-native';
-import {Avatar, ActionIcon, Btn, Dialog, Empty, PillTabs, Row, Section, Sheet} from '../components/ui';
+import React, {memo, useCallback, useDeferredValue, useMemo, useState} from 'react';
+import {FlatList, LayoutAnimation, Pressable, Text, View} from 'react-native';
+import {ActionIcon, Avatar, Dialog, Empty, IconBtn, PillTabs, Row, Section, SearchBar, Sheet} from '../components/ui';
+import {CallTypeIcon} from '../components/CallTypeIcon';
 import {SwipeRow} from '../components/SwipeRow';
+import {LIST_PERF} from '../components/listPerf';
 import {PermissionCard} from './PermissionCard';
 import {useData} from '../data';
 import {useDial} from '../dialing';
@@ -13,7 +15,7 @@ import {useTheme} from '../theme';
 import {ContactIndex} from '../logic/contacts';
 import {formatNumber, digitsOnly, isBlankNumber} from '../logic/dial';
 import {formatDateTime, formatDuration, relativeTime} from '../logic/format';
-import {CALL_INCOMING, CALL_OUTGOING, CallEntry, CallGroup, groupCalls, isMissed, sameCaller, toRows, typeLabel} from '../logic/recents';
+import {CallEntry, CallGroup, groupCalls, isMissed, sameCaller, toRows, typeLabel} from '../logic/recents';
 
 interface Who {
   title: string;
@@ -28,22 +30,22 @@ function resolve(c: CallEntry, index: ContactIndex): Who {
   return {title, name, photo: contact?.photoUri ?? null};
 }
 
-const typeIcon = (type: number) => (type === CALL_OUTGOING ? '↗' : type === CALL_INCOMING ? '↙' : '↘');
-
 const HEADERS = {today: 'TODAY', yesterday: 'YESTERDAY', earlier: 'EARLIER'};
+const smooth = () => LayoutAnimation.configureNext(LayoutAnimation.create(180, 'easeInEaseOut', 'opacity'));
 
 export function RecentsScreen() {
-  const t = useTheme();
   const {recents, index, reload} = useData();
   const {call} = useDial();
   const perm = usePermission(P.READ_CALL_LOG);
   const [missedOnly, setMissedOnly] = useState(false);
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<CallEntry | null>(null);
+  const deferred = useDeferredValue(query);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [more, setMore] = useState<CallEntry | null>(null);
 
   const groups = useMemo(() => {
     const base = groupCalls(missedOnly ? recents.filter(r => isMissed(r.type)) : recents);
-    const q = query.trim();
+    const q = deferred.trim();
     if (!q) return base;
     const digits = digitsOnly(q).replace(/\D/g, '');
     return base.filter(g => {
@@ -53,23 +55,18 @@ export function RecentsScreen() {
         (digits.length > 0 && digitsOnly(g.latest.number).includes(digits))
       );
     });
-  }, [recents, missedOnly, query, index]);
+  }, [recents, missedOnly, deferred, index]);
   const rows = useMemo(() => toRows(groups, Date.now()), [groups]);
+
+  const toggle = useCallback((id: number) => {
+    smooth();
+    setOpenId(cur => (cur === id ? null : id));
+  }, []);
 
   return (
     <View style={{flex: 1}}>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search name or number"
-        placeholderTextColor={t.sub}
-        accessibilityLabel="Search calls"
-        style={{
-          marginHorizontal: 16, marginVertical: 4, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 28,
-          backgroundColor: t.surfaceAlt, color: t.text, fontSize: 15,
-        }}
-      />
-      <PillTabs options={['All', 'Missed']} selected={missedOnly ? 1 : 0} onSelect={i => setMissedOnly(i === 1)} />
+      <SearchBar value={query} onChange={setQuery} placeholder="Search calls" />
+      <PillTabs options={['All', 'Missed']} selected={missedOnly ? 1 : 0} onSelect={i => { smooth(); setMissedOnly(i === 1); }} />
       {!perm.granted ? (
         <PermissionCard
           title="Allow call-log access"
@@ -78,51 +75,84 @@ export function RecentsScreen() {
           onPress={perm.request}
         />
       ) : groups.length === 0 ? (
-        <Empty text={query ? 'No matches' : missedOnly ? 'No missed calls' : 'No recent calls'} />
+        <Empty text={query ? 'No calls match' : missedOnly ? 'No missed calls' : 'No recent calls'} />
       ) : (
         <FlatList
+          {...LIST_PERF}
           data={rows}
-          contentContainerStyle={{paddingBottom: 110}}
+          extraData={openId}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{paddingBottom: 24}}
           keyExtractor={r => (r.kind === 'header' ? `h-${r.bucket}` : `g-${r.group.latest.id}`)}
           renderItem={({item}) =>
             item.kind === 'header' ? (
               <Section title={HEADERS[item.bucket]} />
             ) : (
-              <CallRow g={item.group} who={resolve(item.group.latest, index)} onOpen={() => setSelected(item.group.latest)} onCall={call} />
+              <CallRow
+                g={item.group}
+                who={resolve(item.group.latest, index)}
+                open={openId === item.group.latest.id}
+                onToggle={toggle}
+                onCall={call}
+                onMore={setMore}
+              />
             )
           }
         />
       )}
-      <HistorySheet rep={selected} onClose={() => setSelected(null)} onChanged={reload} />
+      <MoreSheet rep={more} onClose={() => setMore(null)} onChanged={reload} />
     </View>
   );
 }
 
-function CallRow({g, who, onOpen, onCall}: {g: CallGroup; who: Who; onOpen: () => void; onCall: (n: string) => void}) {
+const CallRow = memo(function CallRow({
+  g, who, open, onToggle, onCall, onMore,
+}: {
+  g: CallGroup; who: Who; open: boolean; onToggle: (id: number) => void; onCall: (n: string) => void; onMore: (c: CallEntry) => void;
+}) {
   const t = useTheme();
   const c = g.latest;
   const missed = isMissed(c.type);
   const has = !isBlankNumber(c.number);
-  return (
-    <SwipeRow enabled={has} onSwipeRight={() => onCall(c.number)} onSwipeLeft={() => Native.sendSms(c.number)}>
-      <Row
-        onPress={onOpen}
-        left={<Avatar name={who.name ?? '?'} uri={who.photo} size={44} />}
-        title={who.title + (g.count > 1 ? ` (${g.count})` : '')}
-        titleColor={missed ? t.missed : undefined}
-        subtitle={
-          <Text style={{color: t.sub, fontSize: 13, marginTop: 2}} numberOfLines={1}>
-            <Text style={{color: missed ? t.missed : t.sub}}>{typeIcon(c.type)}</Text>
-            {`  ${relativeTime(c.date)}`}
+  const row = (
+    <Row
+      onPress={() => onToggle(c.id)}
+      left={<Avatar name={who.name ?? '?'} uri={who.photo} size={44} />}
+      title={who.title + (g.count > 1 ? ` (${g.count})` : '')}
+      titleColor={missed ? t.missed : undefined}
+      subtitle={
+        <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 2}}>
+          <CallTypeIcon type={c.type} size={15} />
+          <Text style={{color: missed ? t.missed : t.sub, fontSize: 13, marginLeft: 4}} numberOfLines={1}>
+            {`${typeLabel(c.type)} · ${relativeTime(c.date)}${open && c.durationSec > 0 ? ` · ${formatDuration(c.durationSec)}` : ''}`}
           </Text>
-        }
-        right={has ? <ActionIcon icon="📞" label="Call" onPress={() => onCall(c.number)} /> : undefined}
-      />
-    </SwipeRow>
+        </View>
+      }
+      right={has && !open ? <IconBtn icon="phone" label={`Call ${who.title}`} color={t.green} onPress={() => onCall(c.number)} /> : undefined}
+    />
   );
-}
+  if (!open) {
+    return (
+      <SwipeRow enabled={has} onSwipeRight={() => onCall(c.number)} onSwipeLeft={() => Native.sendSms(c.number)}>
+        {row}
+      </SwipeRow>
+    );
+  }
+  return (
+    <View style={{backgroundColor: t.surfaceAlt, borderRadius: 18, marginHorizontal: 8, marginVertical: 2, paddingBottom: 10}}>
+      {row}
+      <View style={{flexDirection: 'row', justifyContent: 'space-around'}}>
+        <ActionIcon icon="phone" label="Call" color={t.green} disabled={!has} onPress={() => onCall(c.number)} />
+        <ActionIcon icon="message" label="Message" disabled={!has} onPress={() => Native.sendSms(c.number)} />
+        <ActionIcon icon="clock" label="History" onPress={() => onMore(c)} />
+        <ActionIcon icon="more" label="More" onPress={() => onMore(c)} />
+      </View>
+    </View>
+  );
+});
 
-function HistorySheet({rep, onClose, onChanged}: {rep: CallEntry | null; onClose: () => void; onChanged: () => void}) {
+/** History of one caller + less common actions (add contact, block, delete). */
+function MoreSheet({rep, onClose, onChanged}: {rep: CallEntry | null; onClose: () => void; onChanged: () => void}) {
   const t = useTheme();
   const {recents, index} = useData();
   const {call} = useDial();
@@ -134,8 +164,7 @@ function HistorySheet({rep, onClose, onChanged}: {rep: CallEntry | null; onClose
   const has = !isBlankNumber(rep.number);
 
   const doDelete = async () => {
-    const ids = history.map(h => h.id);
-    const ok = await Native.deleteCallLog(ids);
+    const ok = await Native.deleteCallLog(history.map(h => h.id));
     toast(ok ? 'Deleted from history' : 'Allow call-log access in app settings to delete calls.');
     if (ok) {
       onChanged();
@@ -144,58 +173,47 @@ function HistorySheet({rep, onClose, onChanged}: {rep: CallEntry | null; onClose
   };
   const onDelete = async () => {
     setConfirmDelete(false);
-    if (await Native.hasPermission('android.permission.WRITE_CALL_LOG')) {
-      await doDelete();
-    } else if (await ask(P.WRITE_CALL_LOG)) {
-      await doDelete();
-    } else {
-      needs.run(doDelete);
-    }
+    if ((await Native.hasPermission('android.permission.WRITE_CALL_LOG')) || (await ask(P.WRITE_CALL_LOG))) await doDelete();
+    else needs.run(doDelete);
   };
+
+  const action = (label: string, onPress: () => void, color?: string) => (
+    <Pressable key={label} onPress={onPress} android_ripple={{color: t.surfaceAlt}} style={{paddingVertical: 14, paddingHorizontal: 4}}>
+      <Text style={{color: color ?? t.text, fontSize: 16}}>{label}</Text>
+    </Pressable>
+  );
 
   return (
     <Sheet visible onClose={onClose}>
-      <View style={{flexDirection: 'row', alignItems: 'center'}}>
+      <View style={{flexDirection: 'row', alignItems: 'center', marginBottom: 6}}>
         <Avatar name={who.name ?? '?'} uri={who.photo} size={48} />
         <View style={{flex: 1, marginLeft: 12}}>
           <Text style={{color: t.text, fontSize: 20}}>{who.title}</Text>
-          {who.name && has ? <Text style={{color: t.sub}}>{formatNumber(rep.number)}</Text> : null}
           <Text style={{color: t.sub}}>{`${history.length} call${history.length === 1 ? '' : 's'}`}</Text>
         </View>
-        {has ? <Btn label="Call" onPress={() => call(rep.number)} /> : null}
+        {has ? <IconBtn icon="phone" label="Call" color="#fff" bg={t.green} onPress={() => call(rep.number)} /> : null}
       </View>
-      <View style={{flexDirection: 'row', justifyContent: 'space-evenly', marginVertical: 12}}>
-        {has && !who.name ? <ActionIcon icon="👤" label="Add to contacts" onPress={() => Native.addToContacts(rep.number)} /> : null}
-        {has ? <ActionIcon icon="✉️" label="Send message" onPress={() => Native.sendSms(rep.number)} /> : null}
-        {has ? (
-          <ActionIcon
-            icon="⛔"
-            label="Block number"
-            onPress={() =>
-              needs.run(async () => {
-                toast((await Native.block(rep.number)) ? 'Number blocked' : "Couldn't block that number.");
-              })
-            }
-          />
-        ) : null}
-        <ActionIcon icon="🗑️" label="Delete from history" onPress={() => setConfirmDelete(true)} />
-      </View>
+      {has && !who.name ? action('Add to contacts', () => Native.addToContacts(rep.number)) : null}
+      {has
+        ? action('Block number', () =>
+            needs.run(async () => {
+              toast((await Native.block(rep.number)) ? 'Number blocked' : "Couldn't block that number.");
+            }),
+          )
+        : null}
+      {action('Delete from history', () => setConfirmDelete(true), t.red)}
+      <Section title="HISTORY" />
       {history.map(h => (
         <Row
           key={h.id}
-          left={<Text style={{fontSize: 18, color: isMissed(h.type) ? t.missed : t.text}}>{typeIcon(h.type)}</Text>}
+          left={<CallTypeIcon type={h.type} size={20} />}
           title={typeLabel(h.type)}
           titleColor={isMissed(h.type) ? t.missed : undefined}
           subtitle={formatDateTime(h.date)}
-          right={<Text style={{color: t.sub}}>{formatDuration(h.durationSec)}</Text>}
+          right={<Text style={{color: t.sub}}>{h.durationSec > 0 ? formatDuration(h.durationSec) : '—'}</Text>}
         />
       ))}
-      <Dialog
-        visible={confirmDelete}
-        title="Delete these calls?"
-        confirm="Delete"
-        onConfirm={onDelete}
-        onCancel={() => setConfirmDelete(false)}>
+      <Dialog visible={confirmDelete} title="Delete these calls?" confirm="Delete" onConfirm={onDelete} onCancel={() => setConfirmDelete(false)}>
         <Text style={{color: t.text}}>This removes the calls from your call log.</Text>
       </Dialog>
       {needs.dialog}
