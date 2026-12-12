@@ -19,6 +19,9 @@ object AppPrefs {
     fun recordingConsentGiven(ctx: Context) = p(ctx).getBoolean("consent", false)
     fun setRecordingConsentGiven(ctx: Context) = p(ctx).edit().putBoolean("consent", true).apply()
 
+    fun lastUpdateError(ctx: Context): String? = p(ctx).getString("update_error", null)
+    fun setLastUpdateError(ctx: Context, msg: String?) = p(ctx).edit().putString("update_error", msg).apply()
+
     fun defaultSimId(ctx: Context): String? = p(ctx).getString("default_sim", null)
     fun setDefaultSimId(ctx: Context, id: String?) = p(ctx).edit().putString("default_sim", id).apply()
 }

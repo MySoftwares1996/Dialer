@@ -95,6 +95,7 @@ class UpdateManager(
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         val id = installer.createSession(params)
+        try {
         installer.openSession(id).use { session ->
             apk.inputStream().use { input ->
                 session.openWrite("update.apk", 0, apk.length()).use { out ->
@@ -108,6 +109,10 @@ class UpdateManager(
                 context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
             )
             session.commit(pi.intentSender)
+        }
+        } catch (e: Exception) {
+            runCatching { installer.abandonSession(id) } // don't leak a half-written session
+            throw e
         }
     }
 

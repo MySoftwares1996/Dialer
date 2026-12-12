@@ -4,30 +4,29 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.MediaRecorder
-import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.os.IBinder
-import android.os.ParcelFileDescriptor
-import android.provider.MediaStore
 import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.mysoftwares.dialer.R
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Foreground (microphone) service so recording keeps working if the user leaves the call screen. */
+/**
+ * Foreground (microphone) service so recording keeps working if the user leaves the call screen.
+ * Files live in the app's private storage, so no other app can read them.
+ */
 class RecordingService : Service() {
     private var recorder: MediaRecorder? = null
-    private var pfd: ParcelFileDescriptor? = null
-    private var uri: Uri? = null
+    private var file: File? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -54,18 +53,9 @@ class RecordingService : Service() {
 
     private fun startRecording(label: String): Boolean {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val values = ContentValues().apply {
-            put(MediaStore.Audio.Media.DISPLAY_NAME, "Call_${stamp}_$label.m4a")
-            put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
-            put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/CallRecordings")
-            put(MediaStore.Audio.Media.IS_PENDING, 1)
-        }
+        val target = File(dir(this).apply { mkdirs() }, "Call_${stamp}_$label.m4a")
+        file = target
         return try {
-            val target = contentResolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
-                ?: return false
-            uri = target
-            val fd = contentResolver.openFileDescriptor(target, "w") ?: return false
-            pfd = fd
             @Suppress("DEPRECATION")
             val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
             r.setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -73,7 +63,7 @@ class RecordingService : Service() {
             r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             r.setAudioEncodingBitRate(96_000)
             r.setAudioSamplingRate(44_100)
-            r.setOutputFile(fd.fileDescriptor)
+            r.setOutputFile(target.absolutePath)
             r.prepare()
             r.start()
             recorder = r
@@ -82,34 +72,25 @@ class RecordingService : Service() {
         } catch (e: Exception) {
             Log.e(TAG, "Unable to start recording", e)
             Toast.makeText(this, "Couldn't start recording", Toast.LENGTH_SHORT).show()
-            discard()
+            target.delete()
+            file = null
             false
         }
     }
 
     /** Stop, finalize the file and shut the service down. Safe to call more than once. */
     fun finish() {
-        val saved = recorder != null
+        var saved = false
         recorder?.let {
-            try { it.stop() } catch (e: RuntimeException) { discard(); }  // stop() throws if nothing was captured
+            try { it.stop(); saved = true } catch (e: RuntimeException) { file?.delete() } // stop() throws if nothing was captured
             it.release()
         }
         recorder = null
-        pfd?.close(); pfd = null
-        uri?.let { u ->
-            contentResolver.update(u, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
-        }
-        if (saved && uri != null) Toast.makeText(this, "Recording saved to Music/CallRecordings", Toast.LENGTH_SHORT).show()
-        uri = null
+        if (saved) Toast.makeText(this, "Recording saved (Settings > Recordings)", Toast.LENGTH_SHORT).show()
+        file = null
         CallRecorder._isRecording.value = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
-    }
-
-    private fun discard() {
-        pfd?.close(); pfd = null
-        uri?.let { runCatching { contentResolver.delete(it, null, null) } }
-        uri = null
     }
 
     override fun onDestroy() {
@@ -124,5 +105,7 @@ class RecordingService : Service() {
         private const val NOTIF_ID = 7
         private const val TAG = "RecordingService"
         @Volatile var instance: RecordingService? = null
+
+        fun dir(ctx: Context) = File(ctx.filesDir, "CallRecordings")
     }
 }

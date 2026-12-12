@@ -3,6 +3,7 @@ package com.mysoftwares.dialer.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.mysoftwares.dialer.data.AppPrefs
 import com.mysoftwares.dialer.update.UpdateInfo
 import com.mysoftwares.dialer.update.UpdateManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,11 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
+    private var lastInfo: UpdateInfo? = null
+
+    /** Re-run whatever failed last: the download/install if we had one, otherwise the check. */
+    fun retry() { lastInfo?.let { install(it) } ?: check() }
+
     fun check() {
         _state.value = UpdateState.Checking
         viewModelScope.launch {
@@ -37,6 +43,8 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun install(info: UpdateInfo) {
+        lastInfo = info
+        AppPrefs.setLastUpdateError(getApplication(), null)
         _state.value = UpdateState.Downloading(0f)
         viewModelScope.launch {
             _state.value = try {
