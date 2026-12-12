@@ -1,16 +1,46 @@
 version: 2
+# Monthly, grouped updates: at most one PR per ecosystem instead of one PR per library.
+# Major versions are skipped; they need a planned upgrade and are done by hand.
 updates:
   - package-ecosystem: npm
     directory: "/"
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      js:
+        update-types: [minor, patch]
+    ignore:
+      # React Native libraries must move together with react-native itself (React Native Upgrade Helper),
+      # never one at a time.
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-svg"
+      - dependency-name: "@react-native/*"
+      - dependency-name: "@react-native-community/*"
+      - dependency-name: "react"
+      - dependency-name: "react-test-renderer"
+      - dependency-name: "@types/react*"
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: gradle
     directory: "/android"
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      android:
+        update-types: [minor, patch]
+    ignore:
+      # Gradle 9 / Kotlin 2.x need a newer React Native; upgrade them together with it.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]

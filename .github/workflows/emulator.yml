@@ -2,9 +2,18 @@ name: Emulator smoke test
 
 # Boots an Android emulator, opens the app, taps through every screen and saves screenshots.
 # Separate from CI so a flaky emulator never blocks releases.
+# Runs only when app code changes (not for docs, workflow or bot config edits), or from the Actions tab.
 on:
   push:
     branches: [main, "claude/**"]
+    paths:
+      - "src/**"
+      - "index.js"
+      - "package.json"
+      - "package-lock.json"
+      - "android/**"
+      - ".github/scripts/**"
+      - ".github/workflows/emulator.yml"
   workflow_dispatch:
 
 permissions:
@@ -19,17 +28,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
       - run: npm ci
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - name: Build debug APK (JS bundled in)
         working-directory: android
         run: ./gradlew assembleDebug --stacktrace
@@ -48,7 +57,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           script: bash .github/scripts/emulator-test.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: emulator-screenshots

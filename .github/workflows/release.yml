@@ -41,9 +41,9 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -51,12 +51,12 @@ jobs:
       - name: Install JS dependencies
         run: npm ci
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Derive version from tag
         id: v
@@ -92,13 +92,22 @@ jobs:
           --stacktrace
 
       - name: Stage release assets
+        env:
+          # SHA-256 of the release signing certificate (public; printed by apksigner). Every release must match.
+          RELEASE_CERT_SHA256: 6e97f20881458de7b1c2d5754193d895f5cc3a9cece3d745899229be76e59bdf
         run: |
           mkdir -p dist
           APK="dist/Dialer-${{ steps.v.outputs.name }}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$APK"
           cp android/app/build/outputs/bundle/release/app-release.aab "dist/Dialer-${{ steps.v.outputs.name }}.aab"
           (cd dist && sha256sum "$(basename "$APK")" > "$(basename "$APK").sha256")
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK" | head -3
+          # Refuse to publish an APK that isn't signed with the release key: installed apps would reject it as an update.
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          CERT=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 "certificate SHA-256 digest" | awk '{print $NF}')
+          echo "Signing certificate SHA-256: $CERT"
+          if [ "$CERT" != "$RELEASE_CERT_SHA256" ]; then
+            echo "::error::APK is signed with $CERT, expected the release key $RELEASE_CERT_SHA256"; exit 1
+          fi
           ls -l dist
 
       - name: Publish GitHub Release
