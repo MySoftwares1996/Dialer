@@ -17,6 +17,8 @@ object CallNotifier {
 
     const val ACTION_ANSWER = "com.mysoftwares.dialer.ANSWER"
     const val ACTION_HANGUP = "com.mysoftwares.dialer.HANGUP"
+    const val ACTION_SPEAKER = "com.mysoftwares.dialer.SPEAKER"
+    const val ACTION_MUTE = "com.mysoftwares.dialer.MUTE"
 
     fun update(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -44,7 +46,7 @@ object CallNotifier {
         val b = NotificationCompat.Builder(ctx, if (ringing) CH_INCOMING else CH_ONGOING)
             .setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle(title)
-            .setContentText(if (ringing) "Incoming call" else "Ongoing call")
+            .setContentText(ctx.getString(if (ringing) R.string.incoming_call else R.string.ongoing_call))
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setContentIntent(open)
@@ -63,7 +65,13 @@ object CallNotifier {
                 ),
             )
         } else {
-            b.addAction(0, "Hang up", action(ctx, ACTION_HANGUP, 1))
+            // Live timer once connected.
+            if (ui.state == Call.STATE_ACTIVE && ui.connectTimeMs > 0) {
+                b.setUsesChronometer(true).setWhen(ui.connectTimeMs).setShowWhen(true)
+            }
+            b.addAction(0, ctx.getString(R.string.hang_up), action(ctx, ACTION_HANGUP, 1))
+            b.addAction(0, ctx.getString(R.string.speaker), action(ctx, ACTION_SPEAKER, 3))
+            b.addAction(0, ctx.getString(R.string.mute), action(ctx, ACTION_MUTE, 4))
         }
         runCatching { nm.notify(ID, b.build()) } // POST_NOTIFICATIONS may be denied
     }

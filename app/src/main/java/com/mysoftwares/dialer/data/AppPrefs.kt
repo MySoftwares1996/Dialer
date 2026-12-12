@@ -39,4 +39,27 @@ object AppPrefs {
     /** A release the user chose not to be notified about. */
     fun skippedVersion(ctx: Context): String? = p(ctx).getString("skipped_version", null)
     fun setSkippedVersion(ctx: Context, v: String?) = p(ctx).edit().putString("skipped_version", v).apply()
+
+    /** Speed dial: digit 2..9 -> phone number. */
+    fun speedDial(ctx: Context, digit: String): String? = p(ctx).getString("speed_$digit", null)
+    fun setSpeedDial(ctx: Context, digit: String, number: String?) = p(ctx).edit().putString("speed_$digit", number).apply()
+
+    fun flashOnRing(ctx: Context) = p(ctx).getBoolean("flash_ring", false)
+    fun setFlashOnRing(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("flash_ring", v).apply()
+
+    fun flipToSilence(ctx: Context) = p(ctx).getBoolean("flip_silence", false)
+    fun setFlipToSilence(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("flip_silence", v).apply()
+
+    fun keepScreenOn(ctx: Context) = p(ctx).getBoolean("keep_screen", false)
+    fun setKeepScreenOn(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("keep_screen", v).apply()
+
+    fun bigButtons(ctx: Context) = p(ctx).getBoolean("big_buttons", false)
+    fun setBigButtons(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("big_buttons", v).apply()
+
+    fun speakCaller(ctx: Context) = p(ctx).getBoolean("speak_caller", false)
+    fun setSpeakCaller(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("speak_caller", v).apply()
+
+    /** Days to keep recordings; 0 = forever. */
+    fun recordingRetentionDays(ctx: Context) = p(ctx).getInt("retention_days", 0)
+    fun setRecordingRetentionDays(ctx: Context, v: Int) = p(ctx).edit().putInt("retention_days", v).apply()
 }

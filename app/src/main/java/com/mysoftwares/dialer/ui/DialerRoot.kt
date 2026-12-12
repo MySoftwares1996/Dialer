@@ -219,7 +219,7 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
             }
             val mod = Modifier.weight(1f)
             when (tab) {
-                MainActivity.TAB_FAVOURITES -> FavouritesScreen(mod, contacts, recents, contactsPrompt, startCall)
+                MainActivity.TAB_FAVOURITES -> FavouritesScreen(mod, contacts, recents, contactsPrompt, startCall) { tab = MainActivity.TAB_CONTACTS }
                 MainActivity.TAB_RECENTS -> RecentsScreen(mod, recents, contacts, callLogPrompt, startCall)
                 MainActivity.TAB_CONTACTS -> ContactsScreen(mod, contacts, recents, contactsPrompt, startCall)
                 MainActivity.TAB_KEYPAD -> KeypadScreen(mod, dialNumber, onDialNumberChange, contacts, startCall) { placeVoicemail(ctx) }

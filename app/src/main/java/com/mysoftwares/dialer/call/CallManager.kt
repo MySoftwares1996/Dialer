@@ -6,6 +6,7 @@ import android.telephony.SmsManager
 import android.widget.Toast
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.telecom.DisconnectCause
 import android.telecom.PhoneAccountHandle
 import android.telecom.VideoProfile
 import com.mysoftwares.dialer.DialUtils
@@ -107,6 +108,7 @@ object CallManager {
         val label = if (call.children.isNotEmpty()) null else names[call]
         val handle = runCatching { call.details?.accountHandle }.getOrNull()
         val number = numberOf(call)
+        val missed = runCatching { call.details?.disconnectCause?.code == DisconnectCause.MISSED }.getOrDefault(false)
         calls -= call
         names -= call
         simLabels -= call
@@ -117,6 +119,7 @@ object CallManager {
             endedAtMs = now
             _ended.value = EndedCall(number, label, EndedLogic.durationSec(connected, now), handle)
         }
+        if (missed && wasTop) service?.let { MissedCallNotifier.show(it, number, label) }
         refresh()
     }
 
@@ -169,6 +172,7 @@ object CallManager {
             )
         }
         if (topLevel().none(::isLive)) CallRecorder.stop()
+        service?.let { RingExtras.update(it, p?.state == Call.STATE_RINGING) }
         service?.let { CallNotifier.update(it) }
     }
 

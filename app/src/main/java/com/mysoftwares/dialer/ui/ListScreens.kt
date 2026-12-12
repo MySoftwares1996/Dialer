@@ -8,7 +8,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.CallMissed
 import androidx.compose.material.icons.automirrored.filled.CallReceived
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Delete
@@ -39,8 +46,12 @@ import com.mysoftwares.dialer.DialUtils
 import com.mysoftwares.dialer.data.CallEntry
 import com.mysoftwares.dialer.data.ContactEntry
 import com.mysoftwares.dialer.data.ContactIndex
+import com.mysoftwares.dialer.data.AppPrefs
 import com.mysoftwares.dialer.data.BlockedNumbers
+import com.mysoftwares.dialer.data.CallGroup
 import com.mysoftwares.dialer.data.ContactPerson
+import com.mysoftwares.dialer.data.DateBuckets
+import com.mysoftwares.dialer.data.DayBucket
 import com.mysoftwares.dialer.data.NumberTools
 import com.mysoftwares.dialer.data.groupCalls
 import com.mysoftwares.dialer.data.has
@@ -91,9 +102,9 @@ private fun PillTabs(options: List<String>, selected: Int, onSelect: (Int) -> Un
     }
 }
 
-private fun isMissed(type: Int) = type == CallLog.Calls.MISSED_TYPE || type == CallLog.Calls.REJECTED_TYPE
+internal fun isMissed(type: Int) = type == CallLog.Calls.MISSED_TYPE || type == CallLog.Calls.REJECTED_TYPE
 
-private fun typeLabel(type: Int) = when (type) {
+internal fun typeLabel(type: Int) = when (type) {
     CallLog.Calls.INCOMING_TYPE -> "Incoming"
     CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
     CallLog.Calls.MISSED_TYPE -> "Missed"
@@ -159,42 +170,67 @@ fun RecentsScreen(
         }
     }
     val index = remember(contacts) { ContactIndex(contacts) }
-    val groups = remember(recents, missedOnly) {
-        groupCalls(if (missedOnly) recents.filter { isMissed(it.type) } else recents)
+    var query by remember { mutableStateOf("") }
+    val groups = remember(recents, missedOnly, query, index) {
+        val base = groupCalls(if (missedOnly) recents.filter { isMissed(it.type) } else recents)
+        val q = query.trim()
+        if (q.isEmpty()) base
+        else {
+            val digits = DialUtils.digitsOnly(q)
+            base.filter { g ->
+                val who = resolve(g.latest, index)
+                who.name?.contains(q, ignoreCase = true) == true ||
+                    (digits.isNotEmpty() && DialUtils.digitsOnly(g.latest.number).contains(digits))
+            }
+        }
+    }
+    // Rows = date headings interleaved with call groups.
+    val rows = remember(groups) {
+        val now = System.currentTimeMillis()
+        val out = ArrayList<Any>()
+        var last: DayBucket? = null
+        for (g in groups) {
+            val b = DateBuckets.bucket(g.latest.date, now)
+            if (b != last) { out += b; last = b }
+            out += g
+        }
+        out
     }
 
     Column(modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = query, onValueChange = { query = it }, singleLine = true,
+            leadingIcon = { Icon(Icons.Filled.Search, null) },
+            placeholder = { Text(stringResource(R.string.search_calls)) },
+            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        )
         PillTabs(listOf("All", "Missed"), selected = if (missedOnly) 1 else 0) { missedOnly = it == 1 }
         when {
             prompt != null -> PermissionCard(prompt)
-            groups.isEmpty() -> EmptyState(Modifier, if (missedOnly) "No missed calls" else "No recent calls")
+            groups.isEmpty() -> EmptyState(
+                Modifier,
+                if (query.isNotBlank()) stringResource(R.string.no_matches)
+                else if (missedOnly) "No missed calls" else "No recent calls",
+            )
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(groups, key = { it.latest.id }) { g ->
-                    val c = g.latest
-                    val who = resolve(c, index)
-                    val missed = isMissed(c.type)
-                    ListItem(
-                        modifier = Modifier.clickable { selected = c },
-                        leadingContent = { Avatar(who.name ?: "?", who.photo, 44.dp) },
-                        headlineContent = {
-                            Text(
-                                who.title + if (g.count > 1) " (${g.count})" else "",
-                                color = if (missed) AppColors.Missed else Color.Unspecified,
-                            )
-                        },
-                        supportingContent = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TypeIcon(c.type, 14.dp)
-                                Spacer(Modifier.width(4.dp))
-                                Text(DateUtils.getRelativeTimeSpanString(c.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
-                            }
-                        },
-                        trailingContent = {
-                            if (!DialUtils.isBlankNumber(c.number)) {
-                                IconButton(onClick = { onCall(c.number) }) { Icon(Icons.Filled.Call, "Call") }
-                            }
-                        },
-                    )
+                items(rows, key = { if (it is CallGroup) it.latest.id else (it as DayBucket).name }) { row ->
+                    if (row is DayBucket) {
+                        Text(
+                            stringResource(
+                                when (row) {
+                                    DayBucket.TODAY -> R.string.day_today
+                                    DayBucket.YESTERDAY -> R.string.day_yesterday
+                                    DayBucket.EARLIER -> R.string.day_earlier
+                                }
+                            ),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp),
+                        )
+                    } else {
+                        val g = row as CallGroup
+                        CallRow(g, resolve(g.latest, index), onOpen = { selected = g.latest }, onCall = onCall, onMessage = { NumberTools.sendMessage(ctx, it) })
+                    }
                 }
             }
         }
@@ -270,6 +306,58 @@ fun RecentsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CallRow(g: CallGroup, who: Who, onOpen: () -> Unit, onCall: (String) -> Unit, onMessage: (String) -> Unit) {
+    val c = g.latest
+    val missed = isMissed(c.type)
+    val hasNumber = !DialUtils.isBlankNumber(c.number)
+    val state = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
+        // Act, then always snap back so the row never disappears.
+        when (v) {
+            SwipeToDismissBoxValue.StartToEnd -> if (hasNumber) onCall(c.number)
+            SwipeToDismissBoxValue.EndToStart -> if (hasNumber) onMessage(c.number)
+            else -> {}
+        }
+        false
+    })
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = hasNumber,
+        enableDismissFromEndToStart = hasNumber,
+        backgroundContent = {
+            val toCall = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+            Box(
+                Modifier.fillMaxSize().background(if (toCall) AppColors.Green else MaterialTheme.colorScheme.primary).padding(horizontal = 24.dp),
+                contentAlignment = if (toCall) Alignment.CenterStart else Alignment.CenterEnd,
+            ) {
+                Icon(if (toCall) Icons.Filled.Call else Icons.Filled.Message, null, tint = Color.White)
+            }
+        },
+    ) {
+        ListItem(
+            modifier = Modifier.clickable(onClick = onOpen),
+            leadingContent = { Avatar(who.name ?: "?", who.photo, 44.dp) },
+            headlineContent = {
+                Text(
+                    who.title + if (g.count > 1) " (${g.count})" else "",
+                    color = if (missed) AppColors.Missed else Color.Unspecified,
+                )
+            },
+            supportingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TypeIcon(c.type, 14.dp)
+                    Spacer(Modifier.width(4.dp))
+                    Text(DateUtils.getRelativeTimeSpanString(c.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
+                }
+            },
+            trailingContent = {
+                if (hasNumber) IconButton(onClick = { onCall(c.number) }) { Icon(Icons.Filled.Call, "Call") }
+            },
+        )
+    }
+}
+
 @Composable
 private fun SheetAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     Column(
@@ -316,6 +404,7 @@ fun ContactsScreen(
     openId?.let { ContactDetailsSheet(it, recents, onCall) { openId = null } }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FavouritesScreen(
     modifier: Modifier,
@@ -323,13 +412,96 @@ fun FavouritesScreen(
     recents: List<CallEntry>,
     prompt: PermissionPrompt?,
     onCall: (String) -> Unit,
+    onAdd: () -> Unit,
 ) {
+    val ctx = LocalContext.current
     var openId by remember { mutableStateOf<Long?>(null) }
+    var menuFor by remember { mutableStateOf<ContactPerson?>(null) }
+    var sdVersion by remember { mutableIntStateOf(0) }
     val favourites = remember(contacts) { contacts.toPeople().filter { it.starred } }
+    // Which speed-dial digit (2..9) points at each favourite.
+    val badges = remember(favourites, sdVersion) {
+        favourites.associate { p ->
+            p.contactId to ('2'..'9').map { it.toString() }.firstOrNull { d ->
+                AppPrefs.speedDial(ctx, d)?.let { n -> p.numbers.any { DialUtils.sameNumber(it, n) } } == true
+            }
+        }
+    }
     when {
         prompt != null -> Box(modifier.fillMaxSize()) { PermissionCard(prompt) }
-        favourites.isEmpty() -> EmptyState(modifier, "No favourites yet. Star a contact in your contacts to see it here.")
-        else -> Box(modifier.fillMaxSize()) { PeopleList(favourites, onOpen = { openId = it }, onCall = onCall) }
+        else -> LazyVerticalGrid(
+            columns = GridCells.Fixed(2), modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(favourites, key = { it.contactId }) { p ->
+                val hue = (p.name.hashCode().toUInt() % 360u).toFloat()
+                Box(
+                    Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(20.dp))
+                        .background(Color.hsv(hue, 0.45f, 0.55f))
+                        .combinedClickable(onClick = { onCall(p.numbers.first()) }, onLongClick = { menuFor = p })
+                        .padding(12.dp),
+                ) {
+                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Avatar(p.name, p.photoUri, 56.dp)
+                    }
+                    Text(p.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.align(Alignment.BottomStart))
+                    badges[p.contactId]?.let { d ->
+                        Text(
+                            d, color = Color.White, fontSize = 12.sp,
+                            modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(10.dp)).background(Color(0x66000000)).padding(horizontal = 8.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            }
+            item(key = "add") {
+                Box(
+                    Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onAdd),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Add, stringResource(R.string.favourites_empty), Modifier.size(36.dp)) }
+            }
+            if (favourites.isEmpty()) {
+                item(span = { GridItemSpan(2) }, key = "hint") {
+                    Text(stringResource(R.string.favourites_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+    menuFor?.let { p ->
+        AlertDialog(
+            onDismissRequest = { menuFor = null },
+            title = { Text(p.name) },
+            text = {
+                Column {
+                    TextButton(onClick = { openId = p.contactId; menuFor = null }) { Text(stringResource(R.string.details)) }
+                    Text(stringResource(R.string.assign_speed_dial), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                    listOf("2345", "6789").forEach { rowDigits ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowDigits.forEach { ch ->
+                                val d = ch.toString()
+                                FilterChip(
+                                    selected = AppPrefs.speedDial(ctx, d)?.let { n -> p.numbers.any { DialUtils.sameNumber(it, n) } } == true,
+                                    onClick = {
+                                        AppPrefs.setSpeedDial(ctx, d, p.numbers.first()); sdVersion++; menuFor = null
+                                        Toast.makeText(ctx, ctx.getString(R.string.speed_dial_assigned, d), Toast.LENGTH_SHORT).show()
+                                    },
+                                    label = { Text(d) },
+                                )
+                            }
+                        }
+                    }
+                    TextButton(onClick = {
+                        ('2'..'9').map { it.toString() }.forEach { d ->
+                            if (AppPrefs.speedDial(ctx, d)?.let { n -> p.numbers.any { DialUtils.sameNumber(it, n) } } == true) AppPrefs.setSpeedDial(ctx, d, null)
+                        }
+                        sdVersion++; menuFor = null
+                        Toast.makeText(ctx, R.string.speed_dial_removed, Toast.LENGTH_SHORT).show()
+                    }) { Text(stringResource(R.string.remove_speed_dial)) }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { menuFor = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
     openId?.let { ContactDetailsSheet(it, recents, onCall) { openId = null } }
 }

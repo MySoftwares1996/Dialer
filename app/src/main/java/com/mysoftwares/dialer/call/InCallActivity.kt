@@ -25,6 +25,9 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.speech.tts.TextToSpeech
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -97,7 +100,7 @@ private fun InCallScreen(onFinish: () -> Unit) {
     LaunchedEffect(current.connectTimeMs) {
         while (true) { now = System.currentTimeMillis(); delay(1000) }
     }
-    var showKeypad by remember { mutableStateOf(false) }
+    var showKeypad by rememberSaveable { mutableStateOf(false) }
     var showRoutes by remember { mutableStateOf(false) }
     var showReplies by remember { mutableStateOf(false) }
 
@@ -143,6 +146,22 @@ private fun InCallScreen(onFinish: () -> Unit) {
     }
     val audioIcon = routes.firstOrNull { it.route == route }?.icon ?: Icons.AutoMirrored.Filled.VolumeUp
 
+    val bigButtons = remember { AppPrefs.bigButtons(ctx) }
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        view.keepScreenOn = AppPrefs.keepScreenOn(ctx)
+        onDispose { view.keepScreenOn = false }
+    }
+    val speakCaller = remember { AppPrefs.speakCaller(ctx) }
+    val spokenName = current.name ?: DialUtils.format(current.number).ifBlank { stringResource(R.string.private_number) }
+    DisposableEffect(ringing && speakCaller) {
+        var tts: TextToSpeech? = null
+        if (ringing && speakCaller) {
+            tts = TextToSpeech(ctx) { st -> if (st == TextToSpeech.SUCCESS) tts?.speak(spokenName, TextToSpeech.QUEUE_FLUSH, null, "caller") }
+        }
+        onDispose { tts?.stop(); tts?.shutdown() }
+    }
+
     // Blank the screen against your ear (earpiece route only) so cheeks can't press buttons.
     val pm = remember { ctx.getSystemService(PowerManager::class.java) }
     val wantProximity = route == CallAudioState.ROUTE_EARPIECE &&
@@ -160,13 +179,12 @@ private fun InCallScreen(onFinish: () -> Unit) {
 
     Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val compact = maxHeight < 660.dp
-            val bs = if (compact) 58.dp else 76.dp
-            Column(
-                Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.height(if (compact) 16.dp else 40.dp))
+            val landscape = maxWidth > maxHeight
+            val compact = landscape || maxHeight < 660.dp
+            val scale = if (bigButtons) 1.2f else 1f
+            val bs = (if (landscape) ((maxHeight - 130.dp) / 3).coerceIn(40.dp, 76.dp) else if (compact) 58.dp else 76.dp) * scale
+            val dtmfSize = if (landscape) ((maxHeight - 100.dp) / 4).coerceIn(36.dp, 68.dp) else 68.dp
+            val header: @Composable ColumnScope.() -> Unit = {
                 Text(
                     current.name ?: DialUtils.format(current.number).ifBlank { stringResource(R.string.private_number) },
                     fontSize = if (compact) 34.sp else 44.sp, fontWeight = FontWeight.Light,
@@ -194,8 +212,8 @@ private fun InCallScreen(onFinish: () -> Unit) {
                         TextButton(onClick = { CallManager.swap() }) { Text(stringResource(R.string.swap)) }
                     }
                 }
-                Spacer(Modifier.weight(1f))
-
+            }
+            val controls: @Composable ColumnScope.() -> Unit = {
                 when {
                     ringing -> {
                         if (current.number.isNotBlank()) {
@@ -213,7 +231,7 @@ private fun InCallScreen(onFinish: () -> Unit) {
                     }
 
                     showKeypad -> {
-                        DtmfPad()
+                        DtmfPad(dtmfSize)
                         TextButton(onClick = { showKeypad = false }) { Text(stringResource(R.string.hide), fontSize = 18.sp) }
                     }
 
@@ -254,11 +272,42 @@ private fun InCallScreen(onFinish: () -> Unit) {
                     }
                 }
 
+            }
+            val endButton: @Composable ColumnScope.() -> Unit = {
                 if (!ringing) {
-                    Spacer(Modifier.height(if (compact) 14.dp else 28.dp))
                     CircleAction(Icons.Filled.CallEnd, "End call", AppColors.EndRed, if (compact) 68.dp else 80.dp) { CallManager.hangUp() }
                 }
-                Spacer(Modifier.height(8.dp))
+            }
+            if (landscape) {
+                Row(
+                    Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(8.dp))
+                        header()
+                        Spacer(Modifier.weight(1f))
+                        if (!ringing) endButton()
+                    }
+                    Column(Modifier.weight(1.2f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        controls()
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.height(if (compact) 16.dp else 40.dp))
+                    header()
+                    Spacer(Modifier.weight(1f))
+                    controls()
+                    if (!ringing) {
+                        Spacer(Modifier.height(if (compact) 14.dp else 28.dp))
+                        endButton()
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
             }
         }
     }
@@ -465,13 +514,13 @@ private fun CircleAction(icon: ImageVector, label: String, color: Color, size: D
 }
 
 @Composable
-private fun DtmfPad() {
+private fun DtmfPad(size: Dp = 68.dp) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         listOf("123", "456", "789", "*0#").forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 row.forEach { ch ->
                     Box(
-                        Modifier.padding(vertical = 6.dp).size(68.dp).clip(CircleShape).background(AppColors.ButtonGrey)
+                        Modifier.padding(vertical = if (size < 50.dp) 2.dp else 6.dp).size(size).clip(CircleShape).background(AppColors.ButtonGrey)
                             .clickable { CallManager.sendDtmf(ch) },
                         contentAlignment = Alignment.Center,
                     ) { Text(ch.toString(), fontSize = 26.sp) }

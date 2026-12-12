@@ -37,9 +37,22 @@ class UpdateCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
             NotificationCompat.Builder(applicationContext, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_call)
                 .setContentTitle("Dialer ${info.version} is available")
-                .setContentText("Tap to update")
+                .setContentText(ReleaseNotes.clean(info.notes).lineSequence().firstOrNull { it.isNotBlank() } ?: "Tap to update")
+                .setStyle(
+                    NotificationCompat.BigTextStyle()
+                        .bigText(ReleaseNotes.clean(info.notes).ifBlank { "Tap to update" })
+                )
                 .setContentIntent(open)
                 .setAutoCancel(true)
+                .addAction(0, applicationContext.getString(R.string.update_action), open)
+                .addAction(
+                    0, applicationContext.getString(R.string.skip_action),
+                    PendingIntent.getBroadcast(
+                        applicationContext, 1,
+                        Intent(applicationContext, SkipUpdateReceiver::class.java).putExtra(SkipUpdateReceiver.EXTRA_VERSION, info.version),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    ),
+                )
                 .build(),
         )
         return Result.success()

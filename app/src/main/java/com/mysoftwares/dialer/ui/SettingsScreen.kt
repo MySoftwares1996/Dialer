@@ -177,6 +177,8 @@ fun SettingsScreen(modifier: Modifier, onOpenBlocked: () -> Unit, vm: UpdateView
             }
         }
 
+        StorageExportCard(recordingsVersion) { recordingsVersion++ }
+        CallsCard()
         AppearanceCard()
         DiagnosticsCard()
         AboutCard()

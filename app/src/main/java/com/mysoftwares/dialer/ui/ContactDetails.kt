@@ -2,7 +2,13 @@ package com.mysoftwares.dialer.ui
 
 import com.mysoftwares.dialer.R
 import androidx.compose.ui.res.stringResource
+import android.Manifest
 import android.content.ContentUris
+import android.content.ContentValues
+import android.text.format.DateUtils
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -21,7 +27,11 @@ import androidx.compose.material.icons.automirrored.filled.CallMissed
 import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -38,9 +48,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mysoftwares.dialer.DialUtils
+import com.mysoftwares.dialer.data.BlockedNumbers
 import com.mysoftwares.dialer.data.CallEntry
 import com.mysoftwares.dialer.data.ContactDetails
 import com.mysoftwares.dialer.data.Repository
+import com.mysoftwares.dialer.data.has
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -89,6 +101,20 @@ fun ContactDetailsSheet(contactId: Long, recents: List<CallEntry>, onCall: (Stri
             recents.filter { r -> d.phones.any { DialUtils.sameNumber(it.value, r.number) } }.take(15)
         }
         val fmt = remember { SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()) }
+        var starred by remember(d) { mutableStateOf(d.starred) }
+        val needsDefault = rememberNeedsDefaultDialer()
+        fun toggleStar(on: Boolean) {
+            val ok = runCatching {
+                ctx.contentResolver.update(
+                    ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, d.contactId),
+                    ContentValues().apply { put(ContactsContract.Contacts.STARRED, if (on) 1 else 0) }, null, null,
+                ) > 0
+            }.getOrDefault(false)
+            if (ok) starred = on else Toast.makeText(ctx, R.string.needs_contacts_write, Toast.LENGTH_SHORT).show()
+        }
+        val writeContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) toggleStar(!starred) else Toast.makeText(ctx, R.string.needs_contacts_write, Toast.LENGTH_SHORT).show()
+        }
 
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -98,9 +124,26 @@ fun ContactDetailsSheet(contactId: Long, recents: List<CallEntry>, onCall: (Stri
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(d.name, fontSize = 26.sp, textAlign = TextAlign.Center)
-                if (d.starred) Icon(Icons.Filled.Star, "Favourite", tint = AppColors.Star, modifier = Modifier.padding(start = 6.dp).size(20.dp))
+                IconButton(onClick = {
+                    if (ctx.has(Manifest.permission.WRITE_CONTACTS)) toggleStar(!starred)
+                    else writeContacts.launch(Manifest.permission.WRITE_CONTACTS)
+                }) {
+                    Icon(
+                        if (starred) Icons.Filled.Star else Icons.Filled.StarBorder, stringResource(R.string.favourite),
+                        tint = if (starred) AppColors.Star else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             d.company?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            history.firstOrNull()?.let { h ->
+                Text(
+                    stringResource(
+                        R.string.last_call_fmt, typeLabel(h.type),
+                        DateUtils.getRelativeTimeSpanString(h.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                )
+            }
 
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -110,6 +153,33 @@ fun ContactDetailsSheet(contactId: Long, recents: List<CallEntry>, onCall: (Stri
                 }
                 FilledTonalButton(onClick = { first?.let { sms(ctx, it) } }, enabled = first != null, modifier = Modifier.weight(1f)) {
                     Icon(Icons.AutoMirrored.Filled.Message, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.message))
+                }
+            }
+
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                MiniAction(Icons.Filled.Edit, stringResource(R.string.edit)) {
+                    ctx.startActivity(
+                        Intent(Intent.ACTION_EDIT, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, d.contactId))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+                MiniAction(Icons.Filled.Share, stringResource(R.string.share)) {
+                    val text = buildString {
+                        append(d.name)
+                        d.phones.forEach { append("\n").append(it.value) }
+                        d.emails.forEach { append("\n").append(it.value) }
+                    }
+                    ctx.startActivity(
+                        Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+                MiniAction(Icons.Filled.Block, stringResource(R.string.block_number), enabled = d.phones.isNotEmpty()) {
+                    val n = d.phones.first().value
+                    needsDefault {
+                        val ok = BlockedNumbers.block(ctx, n)
+                        Toast.makeText(ctx, if (ok) R.string.number_blocked else R.string.block_failed, Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
 
@@ -169,6 +239,13 @@ fun ContactDetailsSheet(contactId: Long, recents: List<CallEntry>, onCall: (Stri
             }) { Text(stringResource(R.string.open_in_contacts_app)) }
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+@Composable
+private fun MiniAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled) {
+        Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(label, fontSize = 13.sp)
     }
 }
 
