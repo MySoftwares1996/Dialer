@@ -3,7 +3,7 @@ import {Animated, BackHandler, Easing, Pressable, SafeAreaView, StatusBar, Text,
 import {DataProvider} from './data';
 import {DialProvider} from './dialing';
 import {useCallState} from './calls';
-import {Native, onNative} from './native';
+import {CALL_STATE, Native, onNative} from './native';
 import {P} from './permissions';
 import {loadPrefs, setPref, usePrefs} from './prefs';
 import {useTheme} from './theme';
@@ -154,10 +154,15 @@ function Main({dial, tab}: LaunchProps) {
     <SafeAreaView style={{flex: 1, backgroundColor: t.bg}}>
       <StatusBar barStyle={t.dark ? 'light-content' : 'dark-content'} backgroundColor={t.bg} />
       {ui ? (
-        <Pressable onPress={() => Native.openInCall()} accessibilityLabel="Return to call" style={{backgroundColor: t.green, paddingVertical: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center'}}>
+        <Pressable
+          onPress={() => Native.openInCall()}
+          accessibilityRole="button"
+          accessibilityLabel="Open call screen"
+          style={{backgroundColor: ui.state === CALL_STATE.RINGING ? t.primary : t.green, paddingVertical: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center'}}>
           <Icon name="phone" size={18} color="#fff" />
-          <Text style={{color: '#fff', fontWeight: '600', marginLeft: 8}}>
-            {`Return to call · ${ui.name ?? (isBlankNumber(ui.number) ? 'Private number' : formatNumber(ui.number))}`}
+          <Text style={{color: '#fff', fontWeight: '600', marginLeft: 8}} numberOfLines={1}>
+            {`${ui.state === CALL_STATE.RINGING ? 'Incoming call' : 'Return to call'} · ${ui.name ?? (isBlankNumber(ui.number) ? 'Private number' : formatNumber(ui.number))}`}
+            {ui.state === CALL_STATE.RINGING ? '  ·  Tap to answer' : ''}
           </Text>
         </Pressable>
       ) : null}

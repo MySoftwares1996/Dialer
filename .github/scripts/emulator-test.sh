@@ -94,7 +94,9 @@ if [ $ROLE -eq 1 ]; then
   adb emu gsm call 5551234
   sleep 6
   shot 08-incoming
-  if soft_tap "Answer" 15; then
+  # The heads-up notification is not in the app's view tree, so open our call screen from the in-app banner.
+  soft_tap "Open call screen" 15
+  if soft_tap "Answer" 20; then
     sleep 3; shot 09-in-call
     soft_tap "End call" 15 && { sleep 2; shot 10-call-ended; }
   fi
