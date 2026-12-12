@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.mysoftwares.dialer.DialUtils
 import com.mysoftwares.dialer.data.CallEntry
 import com.mysoftwares.dialer.data.ContactEntry
+import com.mysoftwares.dialer.data.ContactPerson
+import com.mysoftwares.dialer.data.toPeople
 
 private fun numberKey(n: String) = DialUtils.digitsOnly(n).takeLast(10)
 
@@ -79,7 +81,7 @@ fun RecentsScreen(modifier: Modifier, recents: List<CallEntry>, onCall: (String)
     }
 
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             FilterChip(selected = !missedOnly, onClick = { missedOnly = false }, label = { Text("All") })
             FilterChip(selected = missedOnly, onClick = { missedOnly = true }, label = { Text("Missed") })
         }
@@ -140,14 +142,16 @@ fun RecentsScreen(modifier: Modifier, recents: List<CallEntry>, onCall: (String)
 }
 
 @Composable
-fun ContactsScreen(modifier: Modifier, contacts: List<ContactEntry>, onCall: (String) -> Unit) {
+fun ContactsScreen(modifier: Modifier, contacts: List<ContactEntry>, recents: List<CallEntry>, onCall: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
-    val filtered = remember(query, contacts) {
+    var openId by remember { mutableStateOf<Long?>(null) }
+    val people = remember(contacts) { contacts.toPeople() }
+    val filtered = remember(query, people) {
         val digits = DialUtils.digitsOnly(query)
-        if (query.isBlank()) contacts
-        else contacts.filter {
-            it.name.contains(query, ignoreCase = true) ||
-                (digits.isNotEmpty() && DialUtils.digitsOnly(it.number).contains(digits))
+        if (query.isBlank()) people
+        else people.filter { p ->
+            p.name.contains(query, ignoreCase = true) ||
+                (digits.isNotEmpty() && p.numbers.any { DialUtils.digitsOnly(it).contains(digits) })
         }
     }
     Column(modifier.fillMaxSize()) {
@@ -159,15 +163,39 @@ fun ContactsScreen(modifier: Modifier, contacts: List<ContactEntry>, onCall: (St
         if (filtered.isEmpty()) {
             EmptyState(Modifier, "No contacts (or contacts permission not granted)")
         } else {
-            LazyColumn {
-                items(filtered, key = { it.id }) { c ->
-                    ListItem(
-                        modifier = Modifier.clickable { onCall(c.number) },
-                        headlineContent = { Text(c.name) },
-                        supportingContent = { Text(c.number) },
-                    )
-                }
-            }
+            PeopleList(filtered, onOpen = { openId = it }, onCall = onCall)
+        }
+    }
+    openId?.let { ContactDetailsSheet(it, recents, onCall) { openId = null } }
+}
+
+@Composable
+fun FavouritesScreen(modifier: Modifier, contacts: List<ContactEntry>, recents: List<CallEntry>, onCall: (String) -> Unit) {
+    var openId by remember { mutableStateOf<Long?>(null) }
+    val favourites = remember(contacts) { contacts.toPeople().filter { it.starred } }
+    if (favourites.isEmpty()) {
+        EmptyState(modifier, "No favourites yet. Star a contact in your contacts to see it here.")
+    } else {
+        Box(modifier.fillMaxSize()) { PeopleList(favourites, onOpen = { openId = it }, onCall = onCall) }
+    }
+    openId?.let { ContactDetailsSheet(it, recents, onCall) { openId = null } }
+}
+
+@Composable
+private fun PeopleList(people: List<ContactPerson>, onOpen: (Long) -> Unit, onCall: (String) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(people, key = { it.contactId }) { p ->
+            ListItem(
+                modifier = Modifier.clickable { onOpen(p.contactId) },
+                leadingContent = { Avatar(p.name, p.photoUri, 44.dp) },
+                headlineContent = { Text(p.name) },
+                supportingContent = {
+                    Text(p.numbers.first() + if (p.numbers.size > 1) "  +${p.numbers.size - 1} more" else "")
+                },
+                trailingContent = {
+                    IconButton(onClick = { onCall(p.numbers.first()) }) { Icon(Icons.Filled.Call, "Call") }
+                },
+            )
         }
     }
 }
@@ -176,23 +204,5 @@ fun ContactsScreen(modifier: Modifier, contacts: List<ContactEntry>, onCall: (St
 private fun EmptyState(modifier: Modifier, text: String) {
     Box(modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-fun FavouritesScreen(modifier: Modifier, contacts: List<ContactEntry>, onCall: (String) -> Unit) {
-    val favourites = remember(contacts) { contacts.filter { it.starred } }
-    if (favourites.isEmpty()) {
-        EmptyState(modifier, "No favourites yet. Star a contact in your contacts to see it here.")
-        return
-    }
-    LazyColumn(modifier.fillMaxSize()) {
-        items(favourites, key = { it.id }) { c ->
-            ListItem(
-                modifier = Modifier.clickable { onCall(c.number) },
-                headlineContent = { Text(c.name) },
-                supportingContent = { Text(c.number) },
-            )
-        }
     }
 }

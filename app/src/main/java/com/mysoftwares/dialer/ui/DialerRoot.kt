@@ -125,9 +125,9 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
             }
             val mod = Modifier.weight(1f)
             when (tab) {
-                MainActivity.TAB_FAVOURITES -> FavouritesScreen(mod, contacts) { placeCall(ctx, it) }
+                MainActivity.TAB_FAVOURITES -> FavouritesScreen(mod, contacts, recents) { placeCall(ctx, it) }
                 MainActivity.TAB_RECENTS -> RecentsScreen(mod, recents) { placeCall(ctx, it) }
-                MainActivity.TAB_CONTACTS -> ContactsScreen(mod, contacts) { placeCall(ctx, it) }
+                MainActivity.TAB_CONTACTS -> ContactsScreen(mod, contacts, recents) { placeCall(ctx, it) }
                 MainActivity.TAB_KEYPAD -> KeypadScreen(mod, dialNumber, onDialNumberChange, contacts) { placeCall(ctx, it) }
                 else -> SettingsScreen(mod)
             }

@@ -22,7 +22,40 @@ data class CallEntry(
     val durationSec: Long,
 )
 
-data class ContactEntry(val id: Long, val name: String, val number: String, val starred: Boolean = false)
+data class ContactEntry(
+    val id: Long,
+    val name: String,
+    val number: String,
+    val starred: Boolean = false,
+    val contactId: Long = 0,
+    val photoUri: String? = null,
+)
+
+/** One address-book person, merged from all of their phone rows. */
+data class ContactPerson(
+    val contactId: Long,
+    val name: String,
+    val numbers: List<String>,
+    val photoUri: String?,
+    val starred: Boolean,
+)
+
+data class LabeledValue(val label: String, val value: String)
+
+data class ContactDetails(
+    val contactId: Long,
+    val name: String,
+    val company: String?,
+    val starred: Boolean,
+    val phones: List<LabeledValue>,
+    val emails: List<LabeledValue>,
+)
+
+fun List<ContactEntry>.toPeople(): List<ContactPerson> =
+    groupBy { it.contactId }.map { (id, rows) ->
+        ContactPerson(id, rows.first().name, rows.map { it.number }.distinctBy { n -> n.filter(Char::isDigit) },
+            rows.firstNotNullOfOrNull { it.photoUri }, rows.any { it.starred })
+    }.sortedBy { it.name.lowercase() }
 
 fun Context.has(permission: String) =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
@@ -66,6 +99,8 @@ object Repository {
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
             ContactsContract.CommonDataKinds.Phone.NUMBER,
             ContactsContract.CommonDataKinds.Phone.STARRED,
+            ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+            ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI,
         )
         val out = ArrayList<ContactEntry>()
         runCatching {
@@ -74,11 +109,51 @@ object Repository {
                 while (c.moveToNext()) {
                     val name = c.getString(1) ?: continue
                     val num = c.getString(2) ?: continue
-                    out += ContactEntry(c.getLong(0), name, num, c.getInt(3) == 1)
+                    out += ContactEntry(c.getLong(0), name, num, c.getInt(3) == 1, c.getLong(4), c.getString(5))
                 }
             }
         }
         out.distinctBy { it.name to it.number.filter(Char::isDigit) }
+    }
+
+    suspend fun contactDetails(ctx: Context, contactId: Long): ContactDetails? = withContext(Dispatchers.IO) {
+        if (!ctx.has(Manifest.permission.READ_CONTACTS)) return@withContext null
+        runCatching {
+            val cr = ctx.contentResolver
+            val id = arrayOf(contactId.toString())
+            var name = ""
+            var starred = false
+            cr.query(ContactsContract.Contacts.CONTENT_URI,
+                arrayOf(ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.Contacts.STARRED),
+                "${ContactsContract.Contacts._ID}=?", id, null)?.use {
+                if (it.moveToFirst()) { name = it.getString(0).orEmpty(); starred = it.getInt(1) == 1 }
+            }
+            val phones = ArrayList<LabeledValue>()
+            val P = ContactsContract.CommonDataKinds.Phone
+            cr.query(P.CONTENT_URI, arrayOf(P.NUMBER, P.TYPE, P.LABEL), "${P.CONTACT_ID}=?", id, null)?.use {
+                while (it.moveToNext()) {
+                    val n = it.getString(0) ?: continue
+                    phones += LabeledValue(P.getTypeLabel(ctx.resources, it.getInt(1), it.getString(2)).toString(), n)
+                }
+            }
+            val emails = ArrayList<LabeledValue>()
+            val E = ContactsContract.CommonDataKinds.Email
+            cr.query(E.CONTENT_URI, arrayOf(E.ADDRESS, E.TYPE, E.LABEL), "${E.CONTACT_ID}=?", id, null)?.use {
+                while (it.moveToNext()) {
+                    val a = it.getString(0) ?: continue
+                    emails += LabeledValue(E.getTypeLabel(ctx.resources, it.getInt(1), it.getString(2)).toString(), a)
+                }
+            }
+            var company: String? = null
+            val O = ContactsContract.CommonDataKinds.Organization
+            cr.query(ContactsContract.Data.CONTENT_URI, arrayOf(O.COMPANY, O.TITLE),
+                "${ContactsContract.Data.CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?",
+                arrayOf(contactId.toString(), O.CONTENT_ITEM_TYPE), null)?.use {
+                if (it.moveToFirst()) company = listOfNotNull(it.getString(1), it.getString(0)).filter { x -> x.isNotBlank() }.joinToString(", ").ifBlank { null }
+            }
+            ContactDetails(contactId, name, company, starred,
+                phones.distinctBy { it.value.filter(Char::isDigit) }, emails.distinctBy { it.value.lowercase() })
+        }.getOrNull()
     }
 
     /** Resolve a display name for a number; null when unknown or permission is missing. */
