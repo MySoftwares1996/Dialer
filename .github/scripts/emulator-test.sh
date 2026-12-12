@@ -14,12 +14,20 @@ dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sd
 shot() { adb exec-out screencap -p > "shots/$1.png"; echo "screenshot $1"; }
 on_screen() { dump; python3 "$FIND" ui.xml --list; }
 
-# Close "isn't responding" and other system pop-ups that a slow emulator can show over the app.
+# Close "isn't responding" pop-ups a slow emulator can show. For another app (e.g. the launcher) close it;
+# for Dialer itself wait, so a slow start isn't turned into a kill.
 dismiss_popups() {
   dump
-  for label in "Wait" "Close app" "OK"; do
+  local labels
+  labels=$(python3 "$FIND" ui.xml --list)
+  case "$labels" in
+    *"Dialer isn't responding"*) set -- "Wait" ;;
+    *"isn't responding"*|*"keeps stopping"*) set -- "Close app" "OK" ;;
+    *) return 0 ;;
+  esac
+  for label in "$@"; do
     XY=$(python3 "$FIND" ui.xml "$label")
-    if [ -n "$XY" ]; then echo "dismissing system pop-up ($label)"; adb shell input tap $XY; sleep 2; dump; fi
+    if [ -n "$XY" ]; then echo "dismissing system pop-up: ${labels%% | *} -> $label"; adb shell input tap $XY; sleep 3; return 0; fi
   done
 }
 
@@ -53,6 +61,11 @@ soft_tap() {
   echo "::warning::'$1' not found. On screen: $(on_screen)"
   return 1
 }
+
+# Test-machine settings: no crash/ANR pop-ups from other apps, and give the freshly booted system time to settle.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure anr_show_background 0
+sleep 30
 
 adb install -r -g "$APK" || exit 1
 
