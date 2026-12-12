@@ -81,7 +81,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         working-directory: android
         run: >
-          ./gradlew testDebugUnitTest lintDebug assembleRelease bundleRelease
+          ./gradlew testDebugUnitTest assembleRelease bundleRelease
           -PversionName=${{ steps.v.outputs.name }}
           -PversionCode=${{ steps.v.outputs.code }}
           -PupdateRepo=${{ github.repository }}

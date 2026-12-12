@@ -55,11 +55,10 @@ git tag v1.0.0 && git push origin v1.0.0
 ```
 `versionCode` = `major*1_000_000 + minor*1_000 + patch`.
 
-## CI
-`.github/workflows/ci.yml` runs TypeScript, ESLint, Jest, Kotlin unit tests, Android lint, a debug build and an R8
-release build when started by hand from the Actions tab; nothing runs on push. The release workflow runs the same
-checks before it builds, so every over-the-air update is tested. `emulator.yml` installs the app on an API 34 emulator,
-opens every tab and fails on a crash or JS error (screenshots are uploaded as an artifact).
+## GitHub Actions
+There is one workflow: `.github/workflows/release.yml`. It runs only when you publish an over-the-air update
+(Actions tab > Release (OTA) > Run workflow, with a version like `1.2.0`). Before building it runs TypeScript,
+ESLint, Jest and the Kotlin unit tests; if any check fails, nothing is published. Nothing runs on push.
 
 ## Local development
 ```bash
