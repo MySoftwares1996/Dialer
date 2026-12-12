@@ -151,7 +151,7 @@ fun SettingsScreen(modifier: Modifier, vm: UpdateViewModel = viewModel()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(fmt.format(Date(f.lastModified())))
-                            Text(stringResource(R.string.1f_mb).format(f.length() / 1_048_576.0), style = MaterialTheme.typography.bodySmall,
+                            Text("%.1f MB".format(f.length() / 1_048_576.0), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { openRecording(ctx, f, share = false) }) { Icon(Icons.Filled.PlayArrow, "Play") }
