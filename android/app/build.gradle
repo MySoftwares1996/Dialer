@@ -74,6 +74,11 @@ def enableProguardInReleaseBuilds = true
  */
 def jscFlavor = 'org.webkit:android-jsc:+'
 
+// CI passes -PversionName=1.2.3 -PversionCode=1002003 (derived from the release version).
+def appVersionCode = (project.findProperty("versionCode") ?: "1001000").toString().toInteger()
+def appVersionName = (project.findProperty("versionName") ?: "1.1.0-dev").toString()
+def appUpdateRepo = (project.findProperty("updateRepo") ?: "MySoftwares1996/Dialer").toString()
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -84,11 +89,10 @@ android {
         applicationId "com.mysoftwares.dialer"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // CI passes -PversionName=1.2.3 -PversionCode=1002003 (derived from the release version).
-        versionCode (project.findProperty("versionCode") ?: "1001000").toInteger()
-        versionName (project.findProperty("versionName") ?: "1.1.0-dev")
+        versionCode appVersionCode
+        versionName appVersionName
         // "owner/repo" whose GitHub Releases the in-app updater reads. Must be a public repo.
-        buildConfigField "String", "UPDATE_REPO", "\"${project.findProperty('updateRepo') ?: 'MySoftwares1996/Dialer'}\""
+        buildConfigField "String", "UPDATE_REPO", "\"${appUpdateRepo}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { buildConfig true }
@@ -114,13 +118,17 @@ android {
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
+            // Installs next to the release app, so testing never replaces the real dialer.
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // The release pipeline supplies the real key (same key every release, or OTA updates are rejected).
+            // Without it (CI smoke build) the debug key is used; such APKs are never published.
+            signingConfig System.getenv("KEYSTORE_PATH") ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
-            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+            shrinkResources enableProguardInReleaseBuilds
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
 }
@@ -134,4 +142,13 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // Native call engine (Telecom, recording, notifications, OTA updates)
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
