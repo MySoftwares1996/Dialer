@@ -9,7 +9,16 @@ import android.telecom.TelecomManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mysoftwares.dialer.DialUtils
+import com.mysoftwares.dialer.call.CallManager
+import com.mysoftwares.dialer.call.InCallActivity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -67,6 +76,22 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
     }
 
     Scaffold(
+        topBar = {
+            val callUi by CallManager.ui.collectAsStateWithLifecycle()
+            callUi?.let { c ->
+                Surface(
+                    color = Color(0xFF1B8A4B), contentColor = Color.White,
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        ctx.startActivity(Intent(ctx, InCallActivity::class.java))
+                    },
+                ) {
+                    Text(
+                        "Return to call · ${c.name ?: DialUtils.format(c.number).ifBlank { "Unknown" }}",
+                        modifier = Modifier.statusBarsPadding().padding(12.dp),
+                    )
+                }
+            }
+        },
         bottomBar = {
             NavigationBar {
                 val items = listOf(
