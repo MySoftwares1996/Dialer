@@ -81,7 +81,7 @@ object CallManager {
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
-            Log.i(TAG, "state changed -> $state")
+            Log.d(TAG, "state -> $state")
             refresh()
         }
         override fun onDetailsChanged(call: Call, details: Call.Details) = refresh()
@@ -91,7 +91,7 @@ object CallManager {
     }
 
     fun onCallAdded(ctx: Context, call: Call) {
-        Log.i(TAG, "call added, state=${call.state}, tracked=${calls.size}")
+        Log.d(TAG, "call added, state=${call.state}")
         if (call in calls) return
         calls += call
         _ended.value = null
@@ -132,7 +132,6 @@ object CallManager {
     }
 
     fun updateAudio(state: CallAudioState?) {
-        Log.i(TAG, "audio route=${state?.route} mask=${state?.supportedRouteMask}")
         _audio.value = state
     }
 
@@ -192,7 +191,6 @@ object CallManager {
                 },
             )
         }
-        Log.i(TAG, "ui state=${_ui.value?.state} calls=${calls.map { it.state }}")
         if (topLevel().none(::isLive)) CallRecorder.stop()
         service?.let { RingExtras.update(it, p?.state == Call.STATE_RINGING) }
         service?.let { CallNotifier.update(it) }

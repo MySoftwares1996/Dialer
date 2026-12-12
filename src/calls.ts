@@ -14,7 +14,6 @@ export function useCallState() {
     const live = {ui: false, audio: false, ended: false, rec: false};
     const offs = [
       onNative<CallUi>('callState', v => {
-        console.log(`[call] js got state=${v?.state ?? 'none'}`);
         live.ui = true;
         setUi(v);
       }),

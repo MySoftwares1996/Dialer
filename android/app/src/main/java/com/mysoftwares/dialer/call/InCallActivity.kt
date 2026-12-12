@@ -41,16 +41,6 @@ class InCallActivity : ReactActivity() {
         lifecycleScope.launch { CallManager.audio.collect { updateProximity() } }
     }
 
-    override fun onResume() {
-        super.onResume()
-        Log.i("DialerCall", "call screen resumed")
-    }
-
-    override fun onPause() {
-        Log.i("DialerCall", "call screen paused")
-        super.onPause()
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -75,7 +65,7 @@ class InCallActivity : ReactActivity() {
             (ui.state == Call.STATE_ACTIVE || ui.state == Call.STATE_DIALING || ui.state == Call.STATE_CONNECTING)
         val pm = getSystemService(PowerManager::class.java)
         if (want && proximity == null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
-            Log.i("DialerCall", "proximity lock on (earpiece)")
+            Log.d("DialerCall", "proximity lock on (earpiece)")
             proximity = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "dialer:proximity").apply {
                 setReferenceCounted(false)
                 acquire(2 * 60 * 60 * 1000L)
@@ -102,7 +92,7 @@ class InCallActivity : ReactActivity() {
     }
 
     private fun releaseProximity() {
-        if (proximity != null) Log.i("DialerCall", "proximity lock off")
+        if (proximity != null) Log.d("DialerCall", "proximity lock off")
         proximity?.takeIf { it.isHeld }?.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)
         proximity = null
     }
