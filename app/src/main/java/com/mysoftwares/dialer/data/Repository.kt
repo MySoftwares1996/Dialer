@@ -14,6 +14,7 @@ import android.provider.ContactsContract.CommonDataKinds.Organization as O
 import android.provider.ContactsContract.CommonDataKinds.Phone as P
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.withContext
 
 data class CallEntry(
