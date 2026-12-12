@@ -5,7 +5,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import android.text.format.DateUtils
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,6 +31,33 @@ import com.mysoftwares.dialer.data.CallEntry
 import com.mysoftwares.dialer.data.ContactEntry
 import com.mysoftwares.dialer.data.ContactPerson
 import com.mysoftwares.dialer.data.toPeople
+
+/** Dark capsule with a bright pill on the selected option (matches the bottom bar). */
+@Composable
+private fun PillTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Surface(shape = RoundedCornerShape(28.dp), color = Color(0xFF14172F), shadowElevation = 4.dp) {
+            Row(Modifier.padding(5.dp)) {
+                options.forEachIndexed { i, label ->
+                    val sel = i == selected
+                    Box(
+                        Modifier.clip(RoundedCornerShape(24.dp))
+                            .background(if (sel) Color(0xFF5AC8FA) else Color.Transparent)
+                            .clickable { onSelect(i) }
+                            .padding(horizontal = 28.dp, vertical = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label, fontSize = 15.sp,
+                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (sel) Color(0xFF0B1030) else Color(0xFFAEB3D6),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 private fun numberKey(n: String) = DialUtils.digitsOnly(n).takeLast(10)
 
@@ -81,10 +113,7 @@ fun RecentsScreen(modifier: Modifier, recents: List<CallEntry>, onCall: (String)
     }
 
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            FilterChip(selected = !missedOnly, onClick = { missedOnly = false }, label = { Text("All") })
-            FilterChip(selected = missedOnly, onClick = { missedOnly = true }, label = { Text("Missed") })
-        }
+        PillTabs(listOf("All", "Missed"), selected = if (missedOnly) 1 else 0) { missedOnly = it == 1 }
         if (groups.isEmpty()) {
             EmptyState(Modifier, if (missedOnly) "No missed calls" else "No recent calls (or call-log permission not granted)")
         } else {
