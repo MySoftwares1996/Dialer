@@ -79,6 +79,9 @@ function parse<T>(s: string | null | undefined): T | null {
   }
 }
 
+/** Yes/no answers: a native error counts as "no", so no caller is left with an unhandled rejection. */
+const yes = (p: Promise<unknown>) => (p as Promise<boolean>).then(v => v === true).catch(() => false);
+
 /** Typed facade over the native "Dialer" module. Safe to import in tests: calls just reject if it's absent. */
 export const Native = {
   recents: async () => parse<CallEntry[]>(await N.getRecents()) ?? [],
@@ -86,10 +89,10 @@ export const Native = {
   // The app's own contact store: reading, editing and deleting never opens another Contacts app.
   contactFull: async (id: number) => parse<ContactForm>(await N.getContactFull(id)),
   contactApps: async (id: number) => parse<ContactApp[]>(await N.getContactApps(id)) ?? [],
-  openContactAction: (dataId: number, mime: string) => N.openContactAction(dataId, mime) as Promise<boolean>,
+  openContactAction: (dataId: number, mime: string) => yes(N.openContactAction(dataId, mime)),
   contactAccounts: async () => parse<Account[]>(await N.getContactAccounts()) ?? [],
   saveContact: (form: Record<string, unknown>) => N.saveContact(JSON.stringify(form)) as Promise<number>,
-  deleteContact: (id: number) => N.deleteContact(id) as Promise<boolean>,
+  deleteContact: (id: number) => yes(N.deleteContact(id)),
   pickPhoto: () => N.pickPhoto() as Promise<string | null>,
   pickRingtone: async (current: string | null) => parse<{uri: string | null; title: string | null}>(await N.pickRingtone(current)),
   watchData: () => N.startWatchingData() as Promise<boolean>,
@@ -97,7 +100,7 @@ export const Native = {
   sims: async () => parse<Sim[]>(await N.getSims()) ?? [],
   placeCall: (number: string, simId: string | null) => N.placeCall(number, simId) as Promise<boolean>,
   placeVoicemail: () => N.placeVoicemail() as Promise<boolean>,
-  isEmergency: (number: string) => N.isEmergencyNumber(number) as Promise<boolean>,
+  isEmergency: (number: string) => yes(N.isEmergencyNumber(number)),
 
   callState: async () => parse<CallUi>(await N.getCallState()),
   callAudio: async () => parse<AudioState>(await N.getCallAudio()),
@@ -121,11 +124,11 @@ export const Native = {
   openKeypad: () => N.openKeypad() as Promise<boolean>,
   closeInCall: () => N.closeInCall() as Promise<boolean>,
 
-  isDefaultDialer: () => N.isDefaultDialer() as Promise<boolean>,
-  requestDefaultDialer: () => N.requestDefaultDialer() as Promise<boolean>,
+  isDefaultDialer: () => yes(N.isDefaultDialer()),
+  requestDefaultDialer: () => yes(N.requestDefaultDialer()),
   sendSms: (n: string) => N.sendSms(n) as Promise<boolean>,
-  setStarred: (id: number, on: boolean) => N.setStarred(id, on) as Promise<boolean>,
-  deleteCallLog: (ids: number[]) => N.deleteCallLog(JSON.stringify(ids)) as Promise<boolean>,
+  setStarred: (id: number, on: boolean) => yes(N.setStarred(id, on)),
+  deleteCallLog: (ids: number[]) => yes(N.deleteCallLog(JSON.stringify(ids))),
   shareText: (t: string) => N.shareText(t) as Promise<boolean>,
   shareCsv: (csv: string) => N.shareCsv(csv) as Promise<boolean>,
   openSoundSettings: () => N.openSoundSettings() as Promise<boolean>,
@@ -133,15 +136,15 @@ export const Native = {
   openUrl: (u: string) => N.openUrl(u) as Promise<boolean>,
   playTone: (d: string) => N.playTone(d) as Promise<boolean>,
   haptic: () => N.haptic() as Promise<boolean>,
-  copyText: (text: string) => N.copyText(text) as Promise<boolean>,
-  isLocked: () => N.isLocked() as Promise<boolean>,
+  copyText: (text: string) => yes(N.copyText(text)),
+  isLocked: () => yes(N.isLocked()),
   remindLater: (number: string, name: string | null, minutes: number) => N.remindLater(number, name, minutes) as Promise<boolean>,
-  hasPermission: (p: string) => N.hasPermission(p) as Promise<boolean>,
+  hasPermission: (p: string) => yes(N.hasPermission(p)),
 
-  canBlock: () => N.canBlockNumbers() as Promise<boolean>,
+  canBlock: () => yes(N.canBlockNumbers()),
   blocked: async () => parse<BlockedEntry[]>(await N.getBlocked()) ?? [],
-  block: (n: string) => N.blockNumber(n) as Promise<boolean>,
-  unblock: (n: string) => N.unblockNumber(n) as Promise<boolean>,
+  block: (n: string) => yes(N.blockNumber(n)),
+  unblock: (n: string) => yes(N.unblockNumber(n)),
 
   prefs: async () => parse<Record<string, unknown>>(await N.getPrefs()) ?? {},
   setBool: (k: string, v: boolean) => N.setBoolPref(k, v) as Promise<boolean>,
@@ -150,13 +153,13 @@ export const Native = {
   rescheduleUpdates: () => N.rescheduleUpdates() as Promise<boolean>,
 
   recordings: async () => parse<RecordingFile[]>(await N.getRecordings()) ?? [],
-  deleteRecording: (n: string) => N.deleteRecording(n) as Promise<boolean>,
+  deleteRecording: (n: string) => yes(N.deleteRecording(n)),
   openRecording: (n: string, share: boolean) => N.openRecording(n, share) as Promise<boolean>,
   purgeRecordings: () => N.purgeRecordings() as Promise<number>,
 
   checkForUpdate: async () => parse<UpdateInfo>(await N.checkForUpdate()),
   downloadAndInstall: (info: UpdateInfo) => N.downloadAndInstall(JSON.stringify(info)) as Promise<boolean>,
-  canRequestInstalls: () => N.canRequestInstalls() as Promise<boolean>,
+  canRequestInstalls: () => yes(N.canRequestInstalls()),
   openInstallSettings: () => N.openInstallSettings() as Promise<boolean>,
 
   version: async () => parse<VersionInfo>(await N.getVersionInfo()),

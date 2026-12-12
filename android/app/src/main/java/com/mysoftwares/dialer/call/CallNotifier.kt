@@ -27,15 +27,15 @@ object CallNotifier {
 
         // Telecom plays the ringtone itself, so the incoming channel must be silent.
         nm.createNotificationChannel(
-            NotificationChannel(CH_INCOMING, "Incoming calls", NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(CH_INCOMING, ctx.getString(R.string.incoming_channel), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null); enableVibration(false)
             }
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_ONGOING, "Ongoing calls", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CH_ONGOING, ctx.getString(R.string.ongoing_channel), NotificationManager.IMPORTANCE_LOW)
         )
 
-        val title = ui.name ?: DialUtils.format(ui.number).ifBlank { "Unknown" }
+        val title = ui.name ?: DialUtils.format(ui.number).ifBlank { ctx.getString(R.string.private_number) }
         val open = PendingIntent.getActivity(
             ctx, 0,
             Intent(ctx, InCallActivity::class.java)
@@ -53,9 +53,9 @@ object CallNotifier {
             .setPriority(if (ringing) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
         if (ringing) {
             b.setFullScreenIntent(open, true)
-            b.addAction(0, "Decline", action(ctx, ACTION_HANGUP, 1))
+            b.addAction(0, ctx.getString(R.string.decline), action(ctx, ACTION_HANGUP, 1))
             b.addAction(
-                0, "Answer",
+                0, ctx.getString(R.string.answer),
                 PendingIntent.getActivity(
                     ctx, 2,
                     Intent(ctx, InCallActivity::class.java)

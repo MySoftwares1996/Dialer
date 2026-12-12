@@ -8,6 +8,7 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.PhoneNumberUtils
 import android.widget.Toast
+import com.mysoftwares.dialer.R
 import com.mysoftwares.dialer.data.has
 
 /** Starting calls through Telecom (works for emergency numbers too). */
@@ -15,7 +16,7 @@ object Dialing {
     fun place(ctx: Context, number: String, account: PhoneAccountHandle? = null) {
         if (number.isBlank()) return
         if (!ctx.has(Manifest.permission.CALL_PHONE)) {
-            Toast.makeText(ctx, "Phone permission is required to place calls", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, R.string.call_permission_needed, Toast.LENGTH_SHORT).show()
             return
         }
         try {
@@ -24,19 +25,19 @@ object Dialing {
             }
             ctx.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", number, null), extras)
         } catch (e: SecurityException) {
-            Toast.makeText(ctx, "Unable to place call", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, R.string.call_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
     fun voicemail(ctx: Context) {
         if (!ctx.has(Manifest.permission.CALL_PHONE)) {
-            Toast.makeText(ctx, "Phone permission is required to place calls", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, R.string.call_permission_needed, Toast.LENGTH_SHORT).show()
             return
         }
         try {
             ctx.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("voicemail", "", null), Bundle())
         } catch (e: SecurityException) {
-            Toast.makeText(ctx, "Unable to place call", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, R.string.call_failed, Toast.LENGTH_SHORT).show()
         }
     }
 

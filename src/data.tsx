@@ -22,13 +22,10 @@ export function DataProvider({children}: {children: React.ReactNode}) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
-    try {
-      const [r, c] = await Promise.all([Native.recents(), Native.contacts()]);
-      setRecents(r);
-      setContacts(c);
-    } catch {
-      // permissions may be missing; lists stay empty and the screens show a permission card
-    }
+    // Each list on its own: a failure in one (e.g. a missing permission) must not blank the other.
+    const [r, c] = await Promise.allSettled([Native.recents(), Native.contacts()]);
+    if (r.status === 'fulfilled') setRecents(r.value);
+    if (c.status === 'fulfilled') setContacts(c.value);
   }, []);
 
   // Debounce bursts of change notifications; after a call ends give the system a moment to log it.

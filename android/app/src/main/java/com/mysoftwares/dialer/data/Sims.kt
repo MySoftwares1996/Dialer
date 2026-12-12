@@ -17,7 +17,7 @@ object Sims {
             tm.callCapablePhoneAccounts.mapNotNull { h ->
                 val acc = tm.getPhoneAccount(h) ?: return@mapNotNull null
                 if (!acc.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)) return@mapNotNull null
-                SimAccount(idOf(h), h, acc.label?.toString().orEmpty().ifBlank { "SIM" }, acc.address?.schemeSpecificPart)
+                SimAccount(idOf(h), h, acc.label?.toString().orEmpty().ifBlank { ctx.getString(com.mysoftwares.dialer.R.string.sim) }, acc.address?.schemeSpecificPart)
             }
         }.getOrDefault(emptyList())
     }

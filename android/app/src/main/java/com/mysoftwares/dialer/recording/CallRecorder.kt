@@ -24,5 +24,9 @@ object CallRecorder {
         )
     }
 
-    fun stop() { RecordingService.instance?.finish() }
+    /** Stops on the main thread: the service shows a Toast and must not be finished from two threads at once. */
+    fun stop() {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) RecordingService.instance?.finish()
+        else android.os.Handler(android.os.Looper.getMainLooper()).post { RecordingService.instance?.finish() }
+    }
 }

@@ -11,7 +11,7 @@ import {Native} from '../native';
 import {getPref} from '../prefs';
 import {Palette, useTheme} from '../theme';
 import {ContactEntry} from '../logic/contacts';
-import {cleanPasted, digitsOnly, formatNumber, isBlankNumber, matches} from '../logic/dial';
+import {cleanPasted, digitsOnly, formatNumber, isBlankNumber, nameToT9} from '../logic/dial';
 import {CALL_OUTGOING} from '../logic/recents';
 import {digitRange, splitAt, t9Range} from '../logic/highlight';
 import {describeNumber} from '../logic/number';
@@ -70,12 +70,15 @@ export function KeypadScreen({request}: {request?: {number: string; seq: number}
     if (request) setNumber(request.number);
   }, [request]);
 
+  // Keypad forms of every name and number, worked out once per address book instead of on every key press.
+  const searchable = useMemo(() => contacts.map(c => ({c, t9: nameToT9(c.name), digits: digitsOnly(c.number).replace(/\D/g, '')})), [contacts]);
   const matchesList = useMemo(() => {
-    if (number.length < 2) return [];
+    const q = digitsOnly(number).replace(/\D/g, '');
+    if (number.length < 2 || !q) return [];
     const seen = new Set<string>();
     const out: ContactEntry[] = [];
-    for (const c of contacts) {
-      if (!matches(number, c.name, c.number)) continue;
+    for (const {c, t9, digits} of searchable) {
+      if (!digits.includes(q) && !t9.includes(q)) continue;
       const key = `${c.contactId}:${digitsOnly(c.number).replace(/\D/g, '').slice(-10)}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -83,7 +86,7 @@ export function KeypadScreen({request}: {request?: {number: string; seq: number}
       if (out.length >= 12) break;
     }
     return out;
-  }, [number, contacts]);
+  }, [number, searchable]);
   const info = useMemo(() => (digitsOnly(number).replace(/\D/g, '').length >= 3 ? describeNumber(number) : null), [number]);
 
   // Stable handlers (they read the latest number through the state setter) so keys don't re-render.

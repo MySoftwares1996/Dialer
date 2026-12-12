@@ -37,15 +37,16 @@ class RecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Call recording", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.call_recording_channel), NotificationManager.IMPORTANCE_LOW))
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_call)
-            .setContentTitle("Recording call")
+            .setContentTitle(getString(R.string.recording_call))
             .setOngoing(true)
             .build()
         val type = if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
         ServiceCompat.startForeground(this, NOTIF_ID, notification, type)
 
+        if (recorder != null) return START_NOT_STICKY // already recording: a second start must not leak the recorder
         val label = intent?.getStringExtra(EXTRA_LABEL).orEmpty().filter { it.isLetterOrDigit() || it == '+' }.take(24)
         if (!startRecording(label)) finish()
         return START_NOT_STICKY
@@ -71,7 +72,7 @@ class RecordingService : Service() {
             true
         } catch (e: Exception) {
             Log.e(TAG, "Unable to start recording", e)
-            Toast.makeText(this, "Couldn't start recording", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.recording_failed, Toast.LENGTH_SHORT).show()
             target.delete()
             file = null
             false
@@ -86,7 +87,7 @@ class RecordingService : Service() {
             it.release()
         }
         recorder = null
-        if (saved) Toast.makeText(this, "Recording saved (Settings > Recordings)", Toast.LENGTH_SHORT).show()
+        if (saved) Toast.makeText(this, R.string.recording_saved, Toast.LENGTH_SHORT).show()
         file = null
         CallRecorder._isRecording.value = false
         stopForeground(STOP_FOREGROUND_REMOVE)

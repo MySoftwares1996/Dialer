@@ -76,6 +76,9 @@ object CallManager {
     val audio: StateFlow<CallAudioState?> = _audio.asStateFlow()
 
     var service: CallService? = null
+    /** For strings: Telecom hands us a context with the first call. */
+    private var appCtx: Context? = null
+    private fun str(id: Int, fallback: String) = appCtx?.getString(id) ?: fallback
 
     private const val TAG = "DialerCall"
 
@@ -93,6 +96,7 @@ object CallManager {
     fun onCallAdded(ctx: Context, call: Call) {
         Log.d(TAG, "call added, state=${call.state}")
         if (call in calls) return
+        appCtx = ctx.applicationContext
         calls += call
         _ended.value = null
         call.registerCallback(callback)
@@ -152,7 +156,7 @@ object CallManager {
     }
 
     private fun labelOf(c: Call) =
-        if (c.children.isNotEmpty()) "Conference call" else names[c] ?: numberOf(c).ifBlank { "Unknown" }
+        if (c.children.isNotEmpty()) str(R.string.conference_call, "Conference call") else names[c] ?: numberOf(c).ifBlank { str(R.string.private_number, "Private number") }
 
     private fun refresh() {
         // Telecom's live list is the truth: drop copies left over if the service was re-bound mid-call,
@@ -172,7 +176,7 @@ object CallManager {
             CallUi(
                 state = it.state,
                 number = numberOf(it),
-                name = if (it.children.isNotEmpty()) "Conference call" else names[it],
+                name = if (it.children.isNotEmpty()) str(R.string.conference_call, "Conference call") else names[it],
                 connectTimeMs = it.details?.connectTimeMillis ?: 0L,
                 callCount = topLevel().size,
                 canMerge = it.conferenceableCalls.isNotEmpty() ||

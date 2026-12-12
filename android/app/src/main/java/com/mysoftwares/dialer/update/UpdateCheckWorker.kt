@@ -24,7 +24,7 @@ class UpdateCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         if (AppPrefs.skippedVersion(applicationContext) == info.version) return Result.success()
 
         val nm = applicationContext.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, applicationContext.getString(R.string.updates_channel), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(
             applicationContext, 0,
             Intent(applicationContext, MainActivity::class.java)
@@ -36,11 +36,11 @@ class UpdateCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
             NOTIF_ID,
             NotificationCompat.Builder(applicationContext, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_call)
-                .setContentTitle("Dialer ${info.version} is available")
-                .setContentText(ReleaseNotes.clean(info.notes).lineSequence().firstOrNull { it.isNotBlank() } ?: "Tap to update")
+                .setContentTitle(applicationContext.getString(R.string.update_available_fmt, info.version))
+                .setContentText(ReleaseNotes.clean(info.notes).lineSequence().firstOrNull { it.isNotBlank() } ?: applicationContext.getString(R.string.update_tap))
                 .setStyle(
                     NotificationCompat.BigTextStyle()
-                        .bigText(ReleaseNotes.clean(info.notes).ifBlank { "Tap to update" })
+                        .bigText(ReleaseNotes.clean(info.notes).ifBlank { applicationContext.getString(R.string.update_tap) })
                 )
                 .setContentIntent(open)
                 .setAutoCancel(true)

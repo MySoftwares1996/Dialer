@@ -26,4 +26,16 @@
     <string name="reminders_channel">Call reminders</string>
     <string name="reminder_title_fmt">Call back %1$s</string>
     <string name="reminder_text">You asked to be reminded about this call.</string>
+    <string name="recording_failed">Couldn\'t start recording</string>
+    <string name="recording_saved">Recording saved (Settings › Recordings)</string>
+    <string name="call_permission_needed">Phone permission is required to place calls</string>
+    <string name="call_failed">Unable to place call</string>
+    <string name="update_failed">Update failed</string>
+    <string name="conference_call">Conference call</string>
+    <string name="unknown_caller">Unknown</string>
+    <string name="sim">SIM</string>
+    <string name="device_storage">Phone</string>
+    <string name="action_message">Message</string>
+    <string name="action_voice">Voice call</string>
+    <string name="action_video">Video call</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.mysoftwares.dialer.data
 
+import com.mysoftwares.dialer.R
 import android.accounts.AccountManager
 import android.content.ContentProviderOperation
 import android.content.ContentResolver
@@ -95,9 +96,8 @@ object ContactStore {
     }
 
     fun accountLabel(ctx: Context, type: String?): String {
-        if (type == null || isLocal(type)) return "Phone"
-        if (isSim(type)) return "SIM"
-        ACCOUNT_NAMES[type]?.let { return it }
+        if (type == null || isLocal(type)) return ctx.getString(R.string.device_storage)
+        if (isSim(type)) return ctx.getString(R.string.sim)
         val pm = ctx.packageManager
         val fromAuthenticator = runCatching {
             val d = AccountManager.get(ctx).authenticatorTypes.firstOrNull { it.type == type }
@@ -105,7 +105,7 @@ object ContactStore {
         }.getOrNull()
         if (!fromAuthenticator.isNullOrBlank()) return fromAuthenticator
         val fromPackage = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(type, 0)).toString() }.getOrNull()
-        return fromPackage ?: type.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+        return fromPackage ?: ACCOUNT_NAMES[type] ?: type.substringAfterLast('.').replaceFirstChar { it.uppercase() }
     }
 
     private fun raws(ctx: Context, contactId: Long, ro: Set<String>): List<Raw> =
@@ -253,7 +253,7 @@ object ContactStore {
 
     // ------------------------------------------------------------------ apps (WhatsApp, Meet, Telegram…)
 
-    private val iconCache = HashMap<String, String>()
+    private val iconCache = java.util.concurrent.ConcurrentHashMap<String, String>() // read from several IO threads
 
     private fun iconData(d: Drawable): String {
         val s = 96
@@ -299,7 +299,8 @@ object ContactStore {
                 }
                 val kind = kindOf(mime)
                 val digits = c.getString(2).orEmpty().substringBefore('@').filter { it.isDigit() || it == '+' }
-                val fallback = listOf("Message", "Voice call", "Video call")[kind] + if (digits.isNotEmpty()) " $digits" else ""
+                val verb = ctx.getString(listOf(R.string.action_message, R.string.action_voice, R.string.action_video)[kind])
+                val fallback = if (digits.isNotEmpty()) "$verb $digits" else verb
                 val label = c.getString(4)?.takeIf { it.isNotBlank() } ?: fallback
                 if (labels.add("$pkg|$label")) app.actions += Action(id, mime, label, kind)
             }
@@ -457,7 +458,10 @@ object ContactStore {
     }
 
     private fun writePhoto(ctx: Context, rawId: Long, path: String) {
-        val bytes = File(path).takeIf { it.isFile }?.readBytes() ?: return
+        // Only pictures preparePhoto() made: never read an arbitrary path handed over from JS.
+        val dir = File(ctx.cacheDir, "photos").canonicalFile
+        val file = File(path).canonicalFile.takeIf { it.isFile && it.parentFile == dir } ?: return
+        val bytes = file.readBytes()
         val uri = Uri.withAppendedPath(ContentUris.withAppendedId(RawContacts.CONTENT_URI, rawId), RawContacts.DisplayPhoto.CONTENT_DIRECTORY)
         ctx.contentResolver.openAssetFileDescriptor(uri, "rw")?.use { fd -> fd.createOutputStream().use { it.write(bytes) } }
     }

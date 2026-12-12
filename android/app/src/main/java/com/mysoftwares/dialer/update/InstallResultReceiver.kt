@@ -37,13 +37,13 @@ class InstallResultReceiver : BroadcastReceiver() {
 
     private fun notifyFailure(context: Context, msg: String) {
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(UpdateCheckWorker.CHANNEL, "App updates", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(UpdateCheckWorker.CHANNEL, context.getString(R.string.updates_channel), NotificationManager.IMPORTANCE_LOW))
         runCatching {
             nm.notify(
                 UpdateCheckWorker.NOTIF_ID + 1,
                 NotificationCompat.Builder(context, UpdateCheckWorker.CHANNEL)
                     .setSmallIcon(R.drawable.ic_stat_call)
-                    .setContentTitle("Update failed")
+                    .setContentTitle(context.getString(R.string.update_failed))
                     .setContentText(msg)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(msg))
                     .setAutoCancel(true)
