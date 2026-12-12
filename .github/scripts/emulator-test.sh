@@ -1,53 +1,87 @@
 #!/usr/bin/env bash
 # Runs inside the emulator (reactivecircus/android-emulator-runner).
 # Installs the debug APK, opens every screen by its accessibility label, screenshots each one,
-# and fails if the app crashed or React Native logged a JS error.
+# and fails if a screen can't be reached, the app crashed, or React Native logged a JS error.
+# When a view is missing, everything that IS on screen is printed, so failures are readable from the log.
 set -u
 PKG=com.mysoftwares.dialer.debug
 APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
+FIND=.github/scripts/find_view.py
 mkdir -p shots
 FAIL=0
 
-adb install -r -g "$APK" || exit 1
-# Make Dialer the phone app (skips the welcome screen and lets it receive the test call below).
-adb shell cmd role add-role-holder android.app.role.DIALER "$PKG" || echo "::warning::could not set default dialer"
-adb logcat -c
-adb shell am start -W -n "$PKG/com.mysoftwares.dialer.MainActivity"
-sleep 12
-
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1 || : > ui.xml; }
 shot() { adb exec-out screencap -p > "shots/$1.png"; echo "screenshot $1"; }
+on_screen() { dump; python3 "$FIND" ui.xml --list; }
 
-# Like tap, but a missing view is only a warning (for steps that depend on emulator telephony).
-soft_tap() { local f=$FAIL; tap "$1"; local r=$?; FAIL=$f; [ $r -eq 0 ] || echo "::warning::'$1' not found"; return $r; }
-
-# Tap the centre of the first view whose content-desc (or, failing that, text) equals $1.
-tap() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
-  XY=$(python3 - "$1" <<'PY'
-import re, sys, xml.etree.ElementTree as ET
-want = sys.argv[1]
-nodes = list(ET.parse('ui.xml').iter('node'))
-for attr in ('content-desc', 'text'):
-    hit = next((n for n in nodes if (n.get(attr) or '').strip().lower() == want.lower()), None)
-    if hit is not None:
-        x1, y1, x2, y2 = map(int, re.findall(r'\d+', hit.get('bounds')))
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-        break
-PY
-)
-  if [ -z "$XY" ]; then echo "::error::No view labelled '$1'"; FAIL=1; return 1; fi
-  adb shell input tap $XY
-  sleep 3
+# Close "isn't responding" and other system pop-ups that a slow emulator can show over the app.
+dismiss_popups() {
+  dump
+  for label in "Wait" "Close app" "OK"; do
+    XY=$(python3 "$FIND" ui.xml "$label")
+    if [ -n "$XY" ]; then echo "dismissing system pop-up ($label)"; adb shell input tap $XY; sleep 2; dump; fi
+  done
 }
 
-# If the role could not be set, the one-time welcome screen is showing: skip it.
-soft_tap "Not now" >/dev/null 2>&1
+# Wait up to $2 seconds (default 20) for a view labelled $1; prints its centre.
+wait_for() {
+  local want=$1 secs=${2:-20} XY=""
+  for _ in $(seq 1 $((secs / 2))); do
+    dump
+    XY=$(python3 "$FIND" ui.xml "$want")
+    [ -n "$XY" ] && { echo "$XY"; return 0; }
+    sleep 2
+  done
+  return 1
+}
+
+# Tap the view labelled $1 (content-desc, or text). Missing = test failure (plus what was on screen).
+tap() {
+  local XY
+  if ! XY=$(wait_for "$1" "${2:-20}"); then
+    dismiss_popups
+    XY=$(wait_for "$1" 6) || { echo "::error::No view labelled '$1'. On screen: $(on_screen)"; FAIL=1; return 1; }
+  fi
+  adb shell input tap $XY
+  sleep 2
+}
+
+# Like tap, but missing is only a warning (steps that depend on emulator telephony).
+soft_tap() {
+  local XY
+  if XY=$(wait_for "$1" "${2:-12}"); then adb shell input tap $XY; sleep 2; return 0; fi
+  echo "::warning::'$1' not found. On screen: $(on_screen)"
+  return 1
+}
+
+adb install -r -g "$APK" || exit 1
+
+# Make Dialer the phone app (skips the welcome screen, lets it receive the test call). Slow emulators can time out: retry.
+ROLE=0
+for i in 1 2 3; do
+  if adb shell cmd role add-role-holder android.app.role.DIALER "$PKG" >/dev/null 2>&1; then ROLE=1; break; fi
+  echo "role attempt $i failed, retrying"; sleep 10
+done
+[ $ROLE -eq 1 ] || echo "::warning::could not make Dialer the default phone app; the welcome screen will be tested instead"
+
+adb logcat -c
+adb shell am start -W -n "$PKG/com.mysoftwares.dialer.MainActivity"
+sleep 5
+dismiss_popups
+
+# Either the main screen (Recents tab) or the one-time welcome screen appears.
+if [ $ROLE -eq 0 ] || ! wait_for "Recents" 30 >/dev/null; then
+  shot 00-welcome
+  tap "Not now" 30
+fi
+wait_for "Recents" 30 >/dev/null || { echo "::error::Main screen never appeared. On screen: $(on_screen)"; FAIL=1; }
 shot 01-recents
+
 tap "Favourites" && shot 02-favourites
 tap "Contacts" && shot 03-contacts
 tap "Keypad" && shot 04-keypad
 for d in 5 5 5 1 2 3 4; do adb shell input text "$d"; done
+shot 04b-keypad-typed
 tap "Settings" && shot 05-settings
 tap "Updates" && shot 06-settings-updates
 tap "Back"
@@ -56,20 +90,22 @@ tap "Recents" && shot 07-recents-again
 
 # Ring the emulator and drive the React Native call screen (warnings only: emulator telephony can be flaky).
 # While the phone is in use Android shows the incoming call as a heads-up notification with Answer/Decline.
-adb emu gsm call 5551234
-sleep 8
-shot 08-incoming
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml shots/08-incoming.xml >/dev/null 2>&1
-if soft_tap "Answer"; then
-  sleep 3; shot 09-in-call
-  soft_tap "End call" && { sleep 2; shot 10-call-ended; }
+if [ $ROLE -eq 1 ]; then
+  adb emu gsm call 5551234
+  sleep 6
+  shot 08-incoming
+  if soft_tap "Answer" 15; then
+    sleep 3; shot 09-in-call
+    soft_tap "End call" 15 && { sleep 2; shot 10-call-ended; }
+  fi
+  adb emu gsm cancel 5551234 >/dev/null 2>&1
+  sleep 6
 fi
-adb emu gsm cancel 5551234 >/dev/null 2>&1
-sleep 6
 
 adb logcat -d > shots/logcat.txt
 if ! adb shell pidof "$PKG" >/dev/null; then echo "::error::App process is not running"; FAIL=1; fi
-if grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)|Invariant Violation" shots/logcat.txt | grep -v "^--"; then
+if grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)|Invariant Violation" shots/logcat.txt; then
   echo "::error::Crash or JS error in logcat (see shots/logcat.txt)"; FAIL=1
 fi
+grep -E "ReactNativeJS" shots/logcat.txt | tail -20 || true
 exit $FAIL
