@@ -5,6 +5,12 @@ name: Release (OTA)
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  # Manual run from the Actions tab: builds and publishes release v<version> (creates the tag).
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 1.0.0"
+        required: true
 
 permissions:
   contents: write
@@ -26,7 +32,8 @@ jobs:
       - name: Derive version from tag
         id: v
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${{ github.event.inputs.version || github.ref_name }}"
+          VERSION="${VERSION#v}"
           IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
           # 1.2.3 -> 1002003; monotonically increasing as long as minor/patch < 1000
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
@@ -68,6 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
+          gh release create "v${{ steps.v.outputs.name }}" dist/* \
+            --target "$GITHUB_SHA" \
             --title "Dialer ${{ steps.v.outputs.name }}" \
             --generate-notes
