@@ -9,6 +9,9 @@ import android.os.Bundle
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.ContactsContract.PhoneLookup
+import android.provider.ContactsContract.CommonDataKinds.Email as E
+import android.provider.ContactsContract.CommonDataKinds.Organization as O
+import android.provider.ContactsContract.CommonDataKinds.Phone as P
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -129,7 +132,6 @@ object Repository {
                 if (it.moveToFirst()) { name = it.getString(0).orEmpty(); starred = it.getInt(1) == 1 }
             }
             val phones = ArrayList<LabeledValue>()
-            val P = ContactsContract.CommonDataKinds.Phone
             cr.query(P.CONTENT_URI, arrayOf(P.NUMBER, P.TYPE, P.LABEL), "${P.CONTACT_ID}=?", id, null)?.use {
                 while (it.moveToNext()) {
                     val n = it.getString(0) ?: continue
@@ -137,7 +139,6 @@ object Repository {
                 }
             }
             val emails = ArrayList<LabeledValue>()
-            val E = ContactsContract.CommonDataKinds.Email
             cr.query(E.CONTENT_URI, arrayOf(E.ADDRESS, E.TYPE, E.LABEL), "${E.CONTACT_ID}=?", id, null)?.use {
                 while (it.moveToNext()) {
                     val a = it.getString(0) ?: continue
@@ -145,7 +146,6 @@ object Repository {
                 }
             }
             var company: String? = null
-            val O = ContactsContract.CommonDataKinds.Organization
             cr.query(ContactsContract.Data.CONTENT_URI, arrayOf(O.COMPANY, O.TITLE),
                 "${ContactsContract.Data.CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?",
                 arrayOf(contactId.toString(), O.CONTENT_ITEM_TYPE), null)?.use {
