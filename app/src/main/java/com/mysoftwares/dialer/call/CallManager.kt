@@ -118,6 +118,13 @@ object CallManager {
         if (c.state == Call.STATE_RINGING) c.reject(false, null) else c.disconnect()
     }
 
+    /** Declines the ringing call and texts the caller (needs a real number). */
+    fun rejectWithMessage(text: String) {
+        val c = primary() ?: return
+        if (c.state != Call.STATE_RINGING) return
+        c.reject(true, text)
+    }
+
     fun toggleHold() {
         val c = primary() ?: return
         if (c.state == Call.STATE_HOLDING) c.unhold() else c.hold()

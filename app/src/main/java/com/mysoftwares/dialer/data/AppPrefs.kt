@@ -24,4 +24,19 @@ object AppPrefs {
 
     fun defaultSimId(ctx: Context): String? = p(ctx).getString("default_sim", null)
     fun setDefaultSimId(ctx: Context, id: String?) = p(ctx).edit().putString("default_sim", id).apply()
+
+    /** Dial-pad feedback. */
+    fun dialTones(ctx: Context) = p(ctx).getBoolean("dial_tones", true)
+    fun setDialTones(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("dial_tones", v).apply()
+
+    fun dialVibrate(ctx: Context) = p(ctx).getBoolean("dial_vibrate", true)
+    fun setDialVibrate(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("dial_vibrate", v).apply()
+
+    /** 0 = follow system, 1 = dark, 2 = light. */
+    fun themeMode(ctx: Context) = p(ctx).getInt("theme_mode", 0)
+    fun setThemeMode(ctx: Context, v: Int) = p(ctx).edit().putInt("theme_mode", v).apply()
+
+    /** A release the user chose not to be notified about. */
+    fun skippedVersion(ctx: Context): String? = p(ctx).getString("skipped_version", null)
+    fun setSkippedVersion(ctx: Context, v: String?) = p(ctx).edit().putString("skipped_version", v).apply()
 }

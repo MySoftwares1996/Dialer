@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
@@ -38,7 +39,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun SettingsScreen(modifier: Modifier, vm: UpdateViewModel = viewModel()) {
+fun SettingsScreen(modifier: Modifier, onOpenBlocked: () -> Unit, vm: UpdateViewModel = viewModel()) {
     val ctx = LocalContext.current
     val roleManager = remember { ctx.getSystemService(RoleManager::class.java) }
     var isDefault by remember { mutableStateOf(roleManager.isRoleHeld(RoleManager.ROLE_DIALER)) }
@@ -68,6 +69,14 @@ fun SettingsScreen(modifier: Modifier, vm: UpdateViewModel = viewModel()) {
                         Text(stringResource(R.string.make_default))
                     }
                 }
+            }
+        }
+
+        Card(Modifier.fillMaxWidth().clickable(onClick = onOpenBlocked)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Block, null)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.open_blocked_numbers), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             }
         }
 

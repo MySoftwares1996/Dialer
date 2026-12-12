@@ -75,6 +75,19 @@ fun placeCall(ctx: Context, number: String, account: PhoneAccountHandle? = null)
     }
 }
 
+/** Dial the SIM's voicemail box. */
+fun placeVoicemail(ctx: Context) {
+    if (!ctx.has(Manifest.permission.CALL_PHONE)) {
+        Toast.makeText(ctx, "Phone permission is required to place calls", Toast.LENGTH_SHORT).show()
+        return
+    }
+    try {
+        ctx.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("voicemail", "", null), Bundle())
+    } catch (e: SecurityException) {
+        Toast.makeText(ctx, "Unable to place call", Toast.LENGTH_SHORT).show()
+    }
+}
+
 @Suppress("DEPRECATION")
 private fun isEmergency(n: String) = PhoneNumberUtils.isEmergencyNumber(n)
 
@@ -98,6 +111,7 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
     val ctx = LocalContext.current
     var tab by rememberSaveable(requestedTab, tabNonce) { mutableIntStateOf(requestedTab) }
     BackHandler(enabled = tab == MainActivity.TAB_SETTINGS) { tab = MainActivity.TAB_RECENTS }
+    BackHandler(enabled = tab == MainActivity.TAB_BLOCKED) { tab = MainActivity.TAB_SETTINGS }
 
     // Bumped whenever permissions or data may have changed so lists reload.
     var version by remember { mutableIntStateOf(0) }
@@ -112,6 +126,7 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
             add(Manifest.permission.CALL_PHONE)
             add(Manifest.permission.READ_CONTACTS)
             add(Manifest.permission.READ_CALL_LOG)
+            add(Manifest.permission.WRITE_CALL_LOG)
             add(Manifest.permission.READ_PHONE_STATE)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filterNot { ctx.has(it) }
@@ -191,7 +206,13 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
         bottomBar = { FloatingNav(selected = tab, onSelect = { tab = it }) },
     ) { padding ->
         Column(Modifier.padding(padding)) {
-            val title = stringResource(if (tab == MainActivity.TAB_SETTINGS) R.string.settings_title else NAV.first { it.tab == tab }.label)
+            val title = stringResource(
+                when (tab) {
+                    MainActivity.TAB_SETTINGS -> R.string.settings_title
+                    MainActivity.TAB_BLOCKED -> R.string.blocked_numbers
+                    else -> NAV.first { it.tab == tab }.label
+                }
+            )
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, fontSize = 30.sp, modifier = Modifier.weight(1f))
                 IconButton(onClick = { tab = MainActivity.TAB_SETTINGS }) { Icon(Icons.Filled.Settings, "Settings") }
@@ -201,8 +222,9 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
                 MainActivity.TAB_FAVOURITES -> FavouritesScreen(mod, contacts, recents, contactsPrompt, startCall)
                 MainActivity.TAB_RECENTS -> RecentsScreen(mod, recents, contacts, callLogPrompt, startCall)
                 MainActivity.TAB_CONTACTS -> ContactsScreen(mod, contacts, recents, contactsPrompt, startCall)
-                MainActivity.TAB_KEYPAD -> KeypadScreen(mod, dialNumber, onDialNumberChange, contacts, startCall)
-                else -> SettingsScreen(mod)
+                MainActivity.TAB_KEYPAD -> KeypadScreen(mod, dialNumber, onDialNumberChange, contacts, startCall) { placeVoicemail(ctx) }
+                MainActivity.TAB_BLOCKED -> BlockedScreen(mod)
+                else -> SettingsScreen(mod, onOpenBlocked = { tab = MainActivity.TAB_BLOCKED })
             }
         }
     }

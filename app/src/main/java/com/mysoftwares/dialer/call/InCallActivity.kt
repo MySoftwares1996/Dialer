@@ -89,6 +89,7 @@ private fun InCallScreen(onFinish: () -> Unit) {
     }
     var showKeypad by remember { mutableStateOf(false) }
     var showRoutes by remember { mutableStateOf(false) }
+    var showReplies by remember { mutableStateOf(false) }
 
     val ctx = LocalContext.current
     val recording by CallRecorder.isRecording.collectAsStateWithLifecycle()
@@ -174,9 +175,19 @@ private fun InCallScreen(onFinish: () -> Unit) {
                 Spacer(Modifier.weight(1f))
 
                 when {
-                    ringing -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        CircleAction(Icons.Filled.CallEnd, "Decline", AppColors.EndRed, 88.dp) { CallManager.hangUp() }
-                        CircleAction(Icons.Filled.Call, "Accept", AppColors.AcceptGreen, 88.dp) { CallManager.answer() }
+                    ringing -> {
+                        if (current.number.isNotBlank()) {
+                            TextButton(onClick = { showReplies = true }) {
+                                Icon(Icons.Filled.Message, null, Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.decline_with_message), fontSize = 17.sp)
+                            }
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            CircleAction(Icons.Filled.CallEnd, "Decline", AppColors.EndRed, 88.dp) { CallManager.hangUp() }
+                            CircleAction(Icons.Filled.Call, "Accept", AppColors.AcceptGreen, 88.dp) { CallManager.answer() }
+                        }
                     }
 
                     showKeypad -> {
@@ -230,6 +241,13 @@ private fun InCallScreen(onFinish: () -> Unit) {
         }
     }
 
+    if (showReplies && ringing) {
+        QuickReplySheet(
+            onSend = { showReplies = false; CallManager.rejectWithMessage(it) },
+            onDismiss = { showReplies = false },
+        )
+    }
+
     if (showRoutes) {
         AlertDialog(
             onDismissRequest = { showRoutes = false },
@@ -274,6 +292,43 @@ private fun InCallScreen(onFinish: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { askConsent = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuickReplySheet(onSend: (String) -> Unit, onDismiss: () -> Unit) {
+    var custom by remember { mutableStateOf(false) }
+    val replies = listOf(R.string.reply_busy, R.string.reply_call_back, R.string.reply_meeting).map { stringResource(it) }
+    if (custom) {
+        var text by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.custom_message)) },
+            text = {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it.take(160) },
+                    placeholder = { Text(stringResource(R.string.type_your_message)) },
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = text.isNotBlank(), onClick = { onSend(text.trim()) }) { Text(stringResource(R.string.send)) }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        )
+    } else {
+        ModalBottomSheet(onDismissRequest = onDismiss) {
+            Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+                Text(stringResource(R.string.decline_with_message), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                replies.forEach { r ->
+                    ListItem(headlineContent = { Text(r) }, modifier = Modifier.clickable { onSend(r) })
+                }
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.custom_message), color = MaterialTheme.colorScheme.primary) },
+                    modifier = Modifier.clickable { custom = true },
+                )
+            }
+        }
     }
 }
 

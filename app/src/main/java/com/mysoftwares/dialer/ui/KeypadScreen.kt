@@ -1,5 +1,10 @@
 package com.mysoftwares.dialer.ui
 
+import android.content.ClipboardManager
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.view.HapticFeedbackConstants
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -12,16 +17,23 @@ import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mysoftwares.dialer.DialUtils
+import com.mysoftwares.dialer.R
+import com.mysoftwares.dialer.data.AppPrefs
 import com.mysoftwares.dialer.data.ContactEntry
+import com.mysoftwares.dialer.data.NumberTools
 
 private val KEYS = listOf(
     "1" to "", "2" to "ABC", "3" to "DEF",
@@ -38,7 +50,17 @@ fun KeypadScreen(
     onChange: (String) -> Unit,
     contacts: List<ContactEntry>,
     onCall: (String) -> Unit,
+    onVoicemail: () -> Unit,
 ) {
+    val ctx = LocalContext.current
+    val view = LocalView.current
+    val tones = remember { runCatching { ToneGenerator(AudioManager.STREAM_DTMF, 70) }.getOrNull() }
+    DisposableEffect(Unit) { onDispose { tones?.release() } }
+    /** Tone + tick for a key press, honouring the Settings toggles. */
+    fun feedback(digit: String) {
+        if (AppPrefs.dialTones(ctx)) tones?.startTone(toneOf(digit), 120)
+        if (AppPrefs.dialVibrate(ctx)) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    }
     val suggestions = remember(number, contacts) {
         if (number.isEmpty()) emptyList()
         else contacts.filter { DialUtils.matches(number, it.name, it.number) }.take(3)
@@ -53,6 +75,19 @@ fun KeypadScreen(
                 )
             }
         }
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
+            if (number.isEmpty()) {
+                AssistChip(onClick = {
+                    val clip = ctx.getSystemService(ClipboardManager::class.java).primaryClip
+                    val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty()
+                    val cleaned = text.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+                    if (cleaned.isEmpty()) Toast.makeText(ctx, R.string.nothing_to_paste, Toast.LENGTH_SHORT).show()
+                    else onChange(cleaned.take(32))
+                }, label = { Text(stringResource(R.string.paste)) })
+            } else if (suggestions.isEmpty() && number.length >= 3) {
+                AssistChip(onClick = { NumberTools.addToContacts(ctx, number) }, label = { Text(stringResource(R.string.add_to_contacts)) })
+            }
+        }
         Text(
             if (number.isEmpty()) " " else DialUtils.format(number),
             fontSize = 34.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
@@ -61,9 +96,15 @@ fun KeypadScreen(
         KEYS.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 row.forEach { (digit, letters) ->
-                    Key(digit, letters,
-                        onClick = { onChange(number + digit) },
-                        onLongClick = if (digit == "0") ({ onChange("$number+") }) else null)
+                    val sub = if (digit == "1") stringResource(R.string.voicemail) else letters
+                    Key(digit, sub,
+                        onClick = { feedback(digit); onChange(number + digit) },
+                        onLongClick = when (digit) {
+                            "0" -> ({ feedback(digit); onChange("$number+") })
+                            // Long-press 1 dials voicemail from an empty pad; otherwise it is just a "1".
+                            "1" -> ({ if (number.isEmpty()) onVoicemail() else { feedback(digit); onChange(number + digit) } })
+                            else -> null
+                        })
                 }
             }
         }
@@ -101,4 +142,10 @@ private fun Key(digit: String, letters: String, onClick: () -> Unit, onLongClick
             if (letters.isNotEmpty()) Text(letters, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+private fun toneOf(digit: String): Int = when (digit) {
+    "*" -> ToneGenerator.TONE_DTMF_S
+    "#" -> ToneGenerator.TONE_DTMF_P
+    else -> ToneGenerator.TONE_DTMF_0 + (digit.toIntOrNull() ?: 0)
 }

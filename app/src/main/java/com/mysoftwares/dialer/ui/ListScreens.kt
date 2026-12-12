@@ -3,6 +3,7 @@ package com.mysoftwares.dialer.ui
 import com.mysoftwares.dialer.R
 import androidx.compose.ui.res.stringResource
 import android.provider.CallLog
+import android.widget.Toast
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,7 +15,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.CallMissed
 import androidx.compose.material.icons.automirrored.filled.CallReceived
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Message
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -30,7 +37,9 @@ import com.mysoftwares.dialer.DialUtils
 import com.mysoftwares.dialer.data.CallEntry
 import com.mysoftwares.dialer.data.ContactEntry
 import com.mysoftwares.dialer.data.ContactIndex
+import com.mysoftwares.dialer.data.BlockedNumbers
 import com.mysoftwares.dialer.data.ContactPerson
+import com.mysoftwares.dialer.data.NumberTools
 import com.mysoftwares.dialer.data.groupCalls
 import com.mysoftwares.dialer.data.sameCaller
 import com.mysoftwares.dialer.data.toPeople
@@ -128,6 +137,8 @@ fun RecentsScreen(
 ) {
     var missedOnly by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<CallEntry?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
     val index = remember(contacts) { ContactIndex(contacts) }
     val groups = remember(recents, missedOnly) {
         groupCalls(if (missedOnly) recents.filter { isMissed(it.type) } else recents)
@@ -189,6 +200,21 @@ fun RecentsScreen(
                         Button(onClick = { onCall(rep.number) }) { Text(stringResource(R.string.call)) }
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                val hasNumber = !DialUtils.isBlankNumber(rep.number)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    if (hasNumber && who.name == null) {
+                        SheetAction(Icons.Filled.PersonAdd, stringResource(R.string.add_to_contacts)) { NumberTools.addToContacts(ctx, rep.number) }
+                    }
+                    if (hasNumber) {
+                        SheetAction(Icons.Filled.Message, stringResource(R.string.send_message)) { NumberTools.sendMessage(ctx, rep.number) }
+                        SheetAction(Icons.Filled.Block, stringResource(R.string.block_number)) {
+                            val ok = BlockedNumbers.block(ctx, rep.number)
+                            Toast.makeText(ctx, if (ok) R.string.number_blocked else R.string.block_needs_default, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    SheetAction(Icons.Filled.Delete, stringResource(R.string.delete_from_history)) { confirmDelete = true }
+                }
                 Spacer(Modifier.height(8.dp))
                 val fmt = remember { SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()) }
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
@@ -203,7 +229,35 @@ fun RecentsScreen(
                 }
                 Spacer(Modifier.height(16.dp))
             }
+            if (confirmDelete) {
+                AlertDialog(
+                    onDismissRequest = { confirmDelete = false },
+                    title = { Text(stringResource(R.string.delete_history_title)) },
+                    text = { Text(stringResource(R.string.delete_history_body)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            confirmDelete = false
+                            val ok = NumberTools.deleteFromHistory(ctx, history.map { it.id })
+                            Toast.makeText(ctx, if (ok) R.string.history_deleted else R.string.history_delete_failed, Toast.LENGTH_SHORT).show()
+                            if (ok) selected = null
+                        }) { Text(stringResource(R.string.delete)) }
+                    },
+                    dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun SheetAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Column(
+        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp).widthIn(max = 84.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(4.dp))
+        Text(label, fontSize = 12.sp, maxLines = 2, lineHeight = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

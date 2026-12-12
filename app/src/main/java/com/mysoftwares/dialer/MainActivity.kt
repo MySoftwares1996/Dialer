@@ -58,5 +58,6 @@ class MainActivity : ComponentActivity() {
         const val TAB_CONTACTS = 2
         const val TAB_KEYPAD = 3
         const val TAB_SETTINGS = 4 // opened from the header gear, not the bottom bar
+        const val TAB_BLOCKED = 5 // opened from Settings
     }
 }
