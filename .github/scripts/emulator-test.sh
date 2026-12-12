@@ -96,9 +96,18 @@ if [ $ROLE -eq 1 ]; then
   shot 08-incoming
   # The heads-up notification is not in the app's view tree, so open our call screen from the in-app banner.
   soft_tap "Open call screen" 15
-  if soft_tap "Answer" 20; then
-    sleep 3; shot 09-in-call
+  if XY=$(wait_for "Answer" 20); then
+    echo "Answer button at $XY"
+    adb logcat -c
+    adb shell input tap $XY
+    sleep 5; shot 09-in-call
+    echo "--- after Answer: telecom ---"
+    adb shell dumpsys telecom | grep -iE "Call TC@|state|answer" | head -25
+    echo "--- after Answer: logcat ---"
+    adb logcat -d | grep -iE "ReactNativeJS|E_DIALER|AndroidRuntime|InCallService|Telecom.*(answer|ACTIVE|RINGING)|dialer" | tail -40
     soft_tap "End call" 15 && { sleep 2; shot 10-call-ended; }
+  else
+    echo "::warning::'Answer' not found. On screen: $(on_screen)"
   fi
   adb emu gsm cancel 5551234 >/dev/null 2>&1
   sleep 6
