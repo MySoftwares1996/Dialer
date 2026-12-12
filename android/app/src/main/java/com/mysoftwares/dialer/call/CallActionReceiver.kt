@@ -21,9 +21,13 @@ class CallActionReceiver : BroadcastReceiver() {
             CallNotifier.ACTION_MUTE -> CallManager.setMuted(CallManager.audio.value?.isMuted != true)
             MissedCallNotifier.ACTION_CALL_BACK -> {
                 val number = intent.getStringExtra(MissedCallNotifier.EXTRA_NUMBER).orEmpty()
-                NotificationManagerCompat.from(context).cancel(MissedCallNotifier.idFor(number))
+                NotificationManagerCompat.from(context).cancel(intent.getIntExtra(EXTRA_NOTIFICATION, MissedCallNotifier.idFor(number)))
                 Dialing.place(context, number)
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_NOTIFICATION = "notification_id"
     }
 }

@@ -1,8 +1,9 @@
 import React, {createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
-import {Animated, Easing, Keyboard, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, Pressable, Text, View, ViewStyle} from 'react-native';
+import {Animated, Easing, Keyboard, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, Pressable, Text, View} from 'react-native';
 import {Palette, useTheme} from '../theme';
 import {Icon, IconName} from './Icon';
 import {Tap} from './Tap';
+import {Glass} from './glass';
 
 /** Bottom padding for scrolling screens so their last row can scroll clear of the floating bar. */
 export const BAR_SPACE = 100;
@@ -27,20 +28,6 @@ export interface BarTab {
   label: string;
   /** The screen has a search field the mini bar's search button can open. */
   search?: boolean;
-}
-
-/** Frosted-glass surface: nearly opaque so text behind stays readable, with a light rim and a soft shadow. */
-function glass(t: Palette): ViewStyle {
-  return {
-    backgroundColor: t.dark ? 'rgba(38,43,84,0.94)' : 'rgba(255,255,255,0.94)',
-    borderWidth: 1,
-    borderColor: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(20,23,47,0.07)',
-    elevation: 10,
-    shadowColor: '#14172F',
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    shadowOffset: {width: 0, height: 6},
-  };
 }
 
 /**
@@ -135,23 +122,17 @@ export function useGlassBar(tabs: BarTab[], current: number, onSelect: (id: numb
           opacity: anim.interpolate({inputRange: [0.4, 1], outputRange: [0, 1], extrapolate: 'clamp'}),
           transform: [{scale: anim.interpolate({inputRange: [0, 1], outputRange: [0.85, 1]})}],
         }}>
-        <Tap
-          onPress={() => setMode(false)}
-          accessibilityRole="button"
-          accessibilityLabel={`Show tabs (now on ${cur.label})`}
-          scaleTo={0.92}
-          style={[glass(t), {height: MINI_H, borderRadius: MINI_H / 2, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 18}]}>
-          <Icon name={cur.activeIcon ?? cur.icon} size={22} color={t.primary} />
-          <Text style={{color: t.primary, fontSize: 15, fontWeight: '700', marginLeft: 8}}>{cur.label}</Text>
+        <Tap onPress={() => setMode(false)} accessibilityRole="button" accessibilityLabel={`Show tabs (now on ${cur.label})`} scaleTo={0.92}>
+          <Glass blur radius={MINI_H / 2} style={{height: MINI_H, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 18}}>
+            <Icon name={cur.activeIcon ?? cur.icon} size={22} color={t.primary} />
+            <Text style={{color: t.primary, fontSize: 15, fontWeight: '700', marginLeft: 8}}>{cur.label}</Text>
+          </Glass>
         </Tap>
         {cur.search ? (
-          <Tap
-            onPress={openSearch}
-            accessibilityRole="button"
-            accessibilityLabel={`Search ${cur.label.toLowerCase()}`}
-            scaleTo={0.9}
-            style={[glass(t), {width: MINI_H, height: MINI_H, borderRadius: MINI_H / 2, alignItems: 'center', justifyContent: 'center'}]}>
-            <Icon name="search" size={22} color={t.text} />
+          <Tap onPress={openSearch} accessibilityRole="button" accessibilityLabel={`Search ${cur.label.toLowerCase()}`} scaleTo={0.9}>
+            <Glass blur radius={MINI_H / 2} style={{width: MINI_H, height: MINI_H, alignItems: 'center', justifyContent: 'center'}}>
+              <Icon name="search" size={22} color={t.text} />
+            </Glass>
           </Tap>
         ) : null}
       </Animated.View>
@@ -171,16 +152,18 @@ const FullBar = memo(function FullBar({t, tabs, current, onSelect}: {t: Palette;
   }, [index, x]);
   const cell = w / tabs.length;
   return (
-    <View
-      onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width - 14)} // minus 2×6 padding and 2×1 border
-      style={[glass(t), {height: FULL_H, borderRadius: FULL_H / 2, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6}]}>
+    <Glass
+      blur
+      radius={FULL_H / 2}
+      onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width - 12)} // minus 2×6 padding
+      style={{height: FULL_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6}}>
       {w > 0 ? (
         <Animated.View
           pointerEvents="none"
           style={{
             position: 'absolute', left: 6, top: 5, bottom: 5, width: cell, borderRadius: (FULL_H - 10) / 2,
-            backgroundColor: t.primary + (t.dark ? '33' : '1F'),
-            borderWidth: 1, borderColor: t.dark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.9)',
+            backgroundColor: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.75)',
+            borderWidth: 1, borderColor: t.dark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.95)',
             transform: [{translateX: x.interpolate({inputRange: [0, Math.max(1, tabs.length - 1)], outputRange: [0, cell * Math.max(1, tabs.length - 1)]})}],
           }}
         />
@@ -195,11 +178,11 @@ const FullBar = memo(function FullBar({t, tabs, current, onSelect}: {t: Palette;
             accessibilityState={{selected: on}}
             onPress={() => onSelect(tab.id)}
             style={{flex: 1, height: FULL_H - 10, alignItems: 'center', justifyContent: 'center'}}>
-            <Icon name={on ? tab.activeIcon ?? tab.icon : tab.icon} size={24} color={on ? t.primary : t.sub} />
-            <Text style={{fontSize: 11.5, marginTop: 3, color: on ? t.primary : t.sub, fontWeight: on ? '700' : '400'}}>{tab.label}</Text>
+            <Icon name={on ? tab.activeIcon ?? tab.icon : tab.icon} size={24} color={on ? t.primary : t.text} />
+            <Text style={{fontSize: 11.5, marginTop: 3, color: on ? t.primary : t.text, opacity: on ? 1 : 0.75, fontWeight: on ? '700' : '500'}}>{tab.label}</Text>
           </Pressable>
         );
       })}
-    </View>
+    </Glass>
   );
 });

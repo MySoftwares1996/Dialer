@@ -2,17 +2,22 @@ package com.mysoftwares.dialer.bridge
 
 import android.Manifest
 import android.app.Activity
+import android.app.KeyguardManager
 import android.app.role.RoleManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.media.RingtoneManager
 import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
 import android.provider.ContactsContract
+import android.provider.MediaStore
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.core.content.FileProvider
@@ -25,8 +30,9 @@ import com.mysoftwares.dialer.BuildConfig
 import com.mysoftwares.dialer.call.CallManager
 import com.mysoftwares.dialer.call.Dialing
 import com.mysoftwares.dialer.call.InCallActivity
+import com.mysoftwares.dialer.call.ReminderWorker
 import com.mysoftwares.dialer.data.BlockedNumbers
-import com.mysoftwares.dialer.data.ContactDetails
+import com.mysoftwares.dialer.data.ContactStore
 import com.mysoftwares.dialer.data.Repository
 import com.mysoftwares.dialer.data.NumberTools
 import com.mysoftwares.dialer.data.Sims
@@ -42,6 +48,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -54,13 +61,41 @@ import java.io.File
 class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJavaModule(rc) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var rolePromise: Promise? = null
+    private var photoPromise: Promise? = null
+    private var ringtonePromise: Promise? = null
     private var tone: ToneGenerator? = null
 
     private val activityListener = object : BaseActivityEventListener() {
         override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
-            if (requestCode == REQ_ROLE) {
-                rolePromise?.resolve(isDefault())
-                rolePromise = null
+            when (requestCode) {
+                REQ_ROLE -> {
+                    rolePromise?.resolve(isDefault())
+                    rolePromise = null
+                }
+                REQ_PHOTO -> {
+                    val p = photoPromise
+                    photoPromise = null
+                    val uri = data?.data
+                    if (resultCode != Activity.RESULT_OK || uri == null) p?.resolve(null)
+                    else scope.launch {
+                        p?.resolve(withContext(Dispatchers.IO) { runCatching { ContactStore.preparePhoto(rc, uri) }.getOrNull() })
+                    }
+                }
+                REQ_RINGTONE -> {
+                    val p = ringtonePromise
+                    ringtonePromise = null
+                    if (resultCode != Activity.RESULT_OK) p?.resolve(null)
+                    else {
+                        @Suppress("DEPRECATION")
+                        val picked: Uri? = data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                        // Like the system Contacts app: the default ringtone is stored as "no custom ringtone".
+                        val custom = picked?.takeIf { !RingtoneManager.isDefault(it) }?.toString()
+                        p?.resolve(
+                            JSONObject().put("uri", custom ?: JSONObject.NULL)
+                                .put("title", ContactStore.ringtoneTitle(rc, custom) ?: JSONObject.NULL).toString(),
+                        )
+                    }
+                }
             }
         }
     }
@@ -121,14 +156,59 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         a.toString()
     }
 
-    @ReactMethod fun getContactDetails(contactId: Double, promise: Promise) = launch(promise) {
-        val d: ContactDetails? = Repository.contactDetails(rc, contactId.toLong())
-        d?.let {
-            fun labeled(l: List<com.mysoftwares.dialer.data.LabeledValue>) =
-                JSONArray().apply { l.forEach { v -> put(JSONObject().put("label", v.label).put("value", v.value)) } }
-            JSONObject().put("contactId", it.contactId.toDouble()).put("name", it.name).put("company", it.company ?: JSONObject.NULL)
-                .put("photoUri", it.photoUri ?: JSONObject.NULL).put("starred", it.starred)
-                .put("phones", labeled(it.phones)).put("emails", labeled(it.emails)).toString()
+    // Contacts are read and written here, never handed off to another Contacts app.
+    @ReactMethod fun getContactFull(contactId: Double, promise: Promise) = launch(promise) {
+        withContext(Dispatchers.IO) { ContactStore.load(rc, contactId.toLong())?.toString() }
+    }
+
+    @ReactMethod fun getContactApps(contactId: Double, promise: Promise) = launch(promise) {
+        withContext(Dispatchers.IO) { ContactStore.apps(rc, contactId.toLong()).toString() }
+    }
+
+    @ReactMethod fun openContactAction(dataId: Double, mime: String, promise: Promise) = sync(promise) {
+        ContactStore.openAction(rc, dataId.toLong(), mime)
+    }
+
+    @ReactMethod fun getContactAccounts(promise: Promise) = launch(promise) {
+        withContext(Dispatchers.IO) { ContactStore.accounts(rc).toString() }
+    }
+
+    @ReactMethod fun saveContact(formJson: String, promise: Promise) = launch(promise) {
+        withContext(Dispatchers.IO) { ContactStore.save(rc, JSONObject(formJson)).toDouble() }
+    }
+
+    @ReactMethod fun deleteContact(contactId: Double, promise: Promise) = launch(promise) {
+        withContext(Dispatchers.IO) { ContactStore.delete(rc, contactId.toLong()) }
+    }
+
+    @ReactMethod fun pickPhoto(promise: Promise) {
+        val act = currentActivity ?: return promise.reject("E_DIALER", "No activity")
+        photoPromise?.resolve(null)
+        photoPromise = promise
+        val intent = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES)
+        else Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+        try {
+            act.startActivityForResult(intent, REQ_PHOTO)
+        } catch (_: ActivityNotFoundException) {
+            photoPromise = null
+            promise.resolve(null)
+        }
+    }
+
+    @ReactMethod fun pickRingtone(current: String?, promise: Promise) {
+        val act = currentActivity ?: return promise.reject("E_DIALER", "No activity")
+        ringtonePromise?.resolve(null)
+        ringtonePromise = promise
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_RINGTONE)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current?.let { Uri.parse(it) } ?: Settings.System.DEFAULT_RINGTONE_URI)
+        try {
+            act.startActivityForResult(intent, REQ_RINGTONE)
+        } catch (_: ActivityNotFoundException) {
+            ringtonePromise = null
+            promise.resolve(null)
         }
     }
 
@@ -212,16 +292,7 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         }
     }
 
-    @ReactMethod fun addToContacts(number: String, promise: Promise) = sync(promise) { NumberTools.addToContacts(rc, number); true }
     @ReactMethod fun sendSms(number: String, promise: Promise) = sync(promise) { NumberTools.sendMessage(rc, number); true }
-
-    @ReactMethod fun editContact(contactId: Double, promise: Promise) = sync(promise) {
-        start(Intent(Intent.ACTION_EDIT, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId.toLong()))); true
-    }
-
-    @ReactMethod fun openContact(contactId: Double, promise: Promise) = sync(promise) {
-        start(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId.toLong()))); true
-    }
 
     @ReactMethod fun setStarred(contactId: Double, on: Boolean, promise: Promise) = sync(promise) {
         runCatching {
@@ -261,6 +332,18 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         }
         t?.startTone(code, 120)
         true
+    }
+
+    @ReactMethod fun copyText(text: String, promise: Promise) = sync(promise) {
+        rc.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Phone number", text)); true
+    }
+
+    @ReactMethod fun isLocked(promise: Promise) = sync(promise) {
+        rc.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: false
+    }
+
+    @ReactMethod fun remindLater(number: String, name: String?, minutes: Double, promise: Promise) = sync(promise) {
+        ReminderWorker.schedule(rc, number, name, minutes.toLong()); true
     }
 
     @ReactMethod fun haptic(promise: Promise) = sync(promise) {
@@ -367,6 +450,8 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
 
     companion object {
         private const val REQ_ROLE = 4711
+        private const val REQ_PHOTO = 4712
+        private const val REQ_RINGTONE = 4713
         private var watching = false
     }
 }

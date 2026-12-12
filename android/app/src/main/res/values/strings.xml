@@ -23,4 +23,7 @@
     <string name="updates_channel">App updates</string>
     <string name="incoming_channel">Incoming calls</string>
     <string name="ongoing_channel">Ongoing calls</string>
+    <string name="reminders_channel">Call reminders</string>
+    <string name="reminder_title_fmt">Call back %1$s</string>
+    <string name="reminder_text">You asked to be reminded about this call.</string>
 </resources>

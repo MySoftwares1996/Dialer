@@ -1,15 +1,19 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Animated, BackHandler, Easing, Pressable, SafeAreaView, StatusBar, Text, View, useWindowDimensions} from 'react-native';
+import {Animated, BackHandler, Easing, StatusBar, Text, View, useWindowDimensions} from 'react-native';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {DataProvider} from './data';
 import {DialProvider} from './dialing';
 import {useCallState} from './calls';
-import {CALL_STATE, Native, onNative} from './native';
+import {CALL_STATE, CallUi, Native, onNative} from './native';
 import {P} from './permissions';
 import {loadPrefs, setPref, usePrefs} from './prefs';
 import {useTheme} from './theme';
 import {Icon} from './components/Icon';
+import {Tap} from './components/Tap';
 import {BarTab, useGlassBar} from './components/GlassBar';
-import {IconBtn} from './components/ui';
+import {Aurora, IconBtn, LargeTitle} from './components/ui';
+import {topInset} from './components/insets';
+import {ContactUIProvider, useContactUI} from './contacts/ContactUI';
 import {FavouritesScreen} from './screens/Favourites';
 import {RecentsScreen} from './screens/Recents';
 import {ContactsScreen} from './screens/Contacts';
@@ -17,6 +21,7 @@ import {KeypadScreen} from './screens/Keypad';
 import {PAGE_TITLES, SettingsPage, SettingsScreen} from './screens/Settings';
 import {Welcome} from './screens/Welcome';
 import {formatNumber, isBlankNumber} from './logic/dial';
+import {elapsedSec, formatElapsed} from './logic/format';
 
 /** Must match MainActivity.TAB_* (notifications open a tab by number). */
 export const TAB = {FAVOURITES: 0, RECENTS: 1, CONTACTS: 2, KEYPAD: 3, SETTINGS: 4, BLOCKED: 5};
@@ -35,11 +40,15 @@ interface LaunchProps {
 
 export default function App(props: LaunchProps) {
   return (
-    <DataProvider>
-      <DialProvider>
-        <Main {...props} />
-      </DialProvider>
-    </DataProvider>
+    <GestureHandlerRootView style={{flex: 1}}>
+      <DataProvider>
+        <DialProvider>
+          <ContactUIProvider>
+            <Main {...props} />
+          </ContactUIProvider>
+        </DialProvider>
+      </DataProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -54,6 +63,7 @@ function Main({dial, tab}: LaunchProps) {
   const t = useTheme();
   const {get, loaded} = usePrefs();
   const {ui} = useCallState();
+  const contactUI = useContactUI();
   const {width} = useWindowDimensions();
   const initialTab = dial ? TAB.KEYPAD : tab != null && tab >= 0 && tab <= TAB.KEYPAD ? tab : TAB.RECENTS;
   const [current, setCurrent] = useState(initialTab);
@@ -72,29 +82,29 @@ function Main({dial, tab}: LaunchProps) {
     setVisited(v => (v.has(id) ? v : new Set(v).add(id)));
     setCurrent(id);
     fade.setValue(0.4);
-    Animated.timing(fade, {toValue: 1, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: true}).start();
+    Animated.timing(fade, {toValue: 1, duration: 170, easing: Easing.out(Easing.quad), useNativeDriver: true}).start();
   };
   const openSettings = (page: SettingsPage | 'root') => {
     const wasClosed = settings === null;
     setSettings(page);
     if (wasClosed) {
       slide.setValue(1);
-      Animated.timing(slide, {toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
+      Animated.timing(slide, {toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
     }
   };
-  // Stable for the memoised tab bar; always runs the latest `go`.
-  const goRef = useRef(go);
-  goRef.current = go;
-  const select = useCallback((id: number) => goRef.current(id), []);
-  const {bar, scope} = useGlassBar(NAV, current, select);
-
   const closeSettings = () => {
-    Animated.timing(slide, {toValue: 1, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(() => setSettings(null));
+    Animated.timing(slide, {toValue: 1, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(() => setSettings(null));
   };
   const back = () => {
     if (settings && settings !== 'root') setSettings('root');
     else if (settings) closeSettings();
   };
+
+  // Stable callbacks that always run the latest closures (the tab bar is memoised; listeners register once).
+  const latest = useRef({go, openSettings, back, settings, current});
+  latest.current = {go, openSettings, back, settings, current};
+  const select = useCallback((id: number) => latest.current.go(id), []);
+  const {bar, scope} = useGlassBar(NAV, current, select);
 
   useEffect(() => {
     loadPrefs();
@@ -108,38 +118,39 @@ function Main({dial, tab}: LaunchProps) {
     })();
     const off = onNative<{dial: string | null; tab: number}>('newIntent', v => {
       if (!v) return;
+      const L = latest.current;
       if (v.dial) {
         const n = v.dial;
         setSettings(null);
         setDialReq(r => ({number: n, seq: (r?.seq ?? 0) + 1}));
-        go(TAB.KEYPAD);
+        L.go(TAB.KEYPAD);
       } else {
         const s = settingsFor(v.tab);
-        if (s) openSettings(s);
+        if (s) L.openSettings(s);
         else if (v.tab >= 0) {
           setSettings(null);
-          go(v.tab);
+          L.go(v.tab);
         }
       }
     });
-    return off;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
+    // Registered once, before any contact page: pages and the editor register later, so their Back runs first.
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (settings) {
-        back();
+      const L = latest.current;
+      if (L.settings) {
+        L.back();
         return true;
       }
-      if (current !== TAB.RECENTS) {
-        go(TAB.RECENTS);
+      if (L.current !== TAB.RECENTS) {
+        L.go(TAB.RECENTS);
         return true;
       }
       return false;
     });
-    return () => sub.remove();
-  });
+    return () => {
+      off();
+      sub.remove();
+    };
+  }, []);
 
   if (!loaded) return <View style={{flex: 1, backgroundColor: t.bg}} />;
   if (!get('onboarded') && !skipWelcome) return <Welcome onDone={() => setSkipWelcome(true)} />;
@@ -157,38 +168,41 @@ function Main({dial, tab}: LaunchProps) {
     }
   };
 
+  const top = topInset();
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: t.bg}}>
-      <StatusBar barStyle={t.dark ? 'light-content' : 'dark-content'} backgroundColor={t.bg} />
-      {ui ? (
-        <Pressable
-          onPress={() => Native.openInCall()}
-          accessibilityRole="button"
-          accessibilityLabel="Open call screen"
-          style={{backgroundColor: ui.state === CALL_STATE.RINGING ? t.primary : t.green, paddingVertical: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center'}}>
-          <Icon name="phone" size={18} color="#fff" />
-          <Text style={{color: '#fff', fontWeight: '600', marginLeft: 8}} numberOfLines={1}>
-            {`${ui.state === CALL_STATE.RINGING ? 'Incoming call' : 'Return to call'} · ${ui.name ?? (isBlankNumber(ui.number) ? 'Private number' : formatNumber(ui.number))}`}
-            {ui.state === CALL_STATE.RINGING ? '  ·  Tap to answer' : ''}
-          </Text>
-        </Pressable>
-      ) : null}
-
-      <View style={{flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, paddingTop: 6}}>
-        <Text style={{color: t.text, fontSize: 26, fontWeight: '600', flex: 1}}>{TITLES[current]}</Text>
-        <IconBtn icon="settings" label="Settings" onPress={() => openSettings('root')} />
-      </View>
-
-      {/* Tabs stay mounted after their first visit: switching back is instant and keeps the scroll position. */}
-      <Animated.View style={{flex: 1, opacity: fade}}>
-        {NAV.map(({id}) =>
-          visited.has(id) ? (
-            <View key={id} style={{flex: 1, display: id === current ? 'flex' : 'none'}}>
-              {scope(id, screen(id))}
-            </View>
-          ) : null,
+    <View style={{flex: 1, backgroundColor: t.bg}}>
+      <StatusBar translucent backgroundColor="transparent" barStyle={t.dark ? 'light-content' : 'dark-content'} />
+      <Aurora />
+      <View style={{flex: 1, paddingTop: top}}>
+        {ui ? <LiveCall ui={ui} /> : null}
+        {current !== TAB.KEYPAD ? (
+          <LargeTitle
+            title={TITLES[current]}
+            right={
+              <>
+                {current === TAB.CONTACTS ? <IconBtn glass icon="plus" label="New contact" onPress={() => contactUI.newContact()} /> : null}
+                <View style={{width: 8}} />
+                <IconBtn glass icon="settings" label="Settings" onPress={() => openSettings('root')} />
+              </>
+            }
+          />
+        ) : (
+          <View style={{flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 12, paddingTop: 8}}>
+            <IconBtn glass icon="settings" label="Settings" onPress={() => openSettings('root')} />
+          </View>
         )}
-      </Animated.View>
+
+        {/* Tabs stay mounted after their first visit: switching back is instant and keeps the scroll position. */}
+        <Animated.View style={{flex: 1, opacity: fade}}>
+          {NAV.map(({id}) =>
+            visited.has(id) ? (
+              <View key={id} style={{flex: 1, display: id === current ? 'flex' : 'none'}}>
+                {scope(id, screen(id))}
+              </View>
+            ) : null,
+          )}
+        </Animated.View>
+      </View>
 
       {/* Floating glass tab bar: shrinks to a pill while you scroll down, comes back when you scroll up. */}
       {bar}
@@ -199,15 +213,53 @@ function Main({dial, tab}: LaunchProps) {
             position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.bg,
             transform: [{translateX: slide.interpolate({inputRange: [0, 1], outputRange: [0, width]})}],
           }}>
-          <SafeAreaView style={{flex: 1}}>
-            <View style={{flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingTop: 6}}>
-              <IconBtn icon="back" label="Back" onPress={back} />
-              <Text style={{color: t.text, fontSize: 22, fontWeight: '600', marginLeft: 4}}>{settings === 'root' ? 'Settings' : PAGE_TITLES[settings]}</Text>
+          <Aurora />
+          <View style={{flex: 1, paddingTop: top}}>
+            <View style={{flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingTop: 8, paddingBottom: 4}}>
+              <IconBtn glass icon="back" label="Back" onPress={back} />
+              <Text style={{color: t.text, fontSize: 20, fontWeight: '700', marginLeft: 12, flex: 1}} numberOfLines={1} accessibilityRole="header">
+                {settings === 'root' ? 'Settings' : PAGE_TITLES[settings]}
+              </Text>
             </View>
             <SettingsScreen page={settings === 'root' ? null : settings} onPage={p => setSettings(p)} />
-          </SafeAreaView>
+          </View>
         </Animated.View>
       ) : null}
-    </SafeAreaView>
+    </View>
+  );
+}
+
+/** Dark capsule at the top while a call is on: who, how long, and a red button to hang up. Tap to return. */
+function LiveCall({ui}: {ui: CallUi}) {
+  const t = useTheme();
+  const ringing = ui.state === CALL_STATE.RINGING;
+  const active = ui.state === CALL_STATE.ACTIVE && ui.connectTimeMs > 0;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+  const who = ui.name ?? (isBlankNumber(ui.number) ? 'Private number' : formatNumber(ui.number));
+  const status = ringing ? 'Incoming call' : active ? formatElapsed(elapsedSec(ui.connectTimeMs, now)) : ui.state === CALL_STATE.HOLDING ? 'On hold' : 'Calling…';
+  return (
+    <Tap onPress={() => Native.openInCall()} accessibilityRole="button" accessibilityLabel={`${status}, ${who}. Open call screen`} scaleTo={0.97} style={{marginHorizontal: 14, marginTop: 6}}>
+      <View style={{height: 50, borderRadius: 25, backgroundColor: '#0B0B10', flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 6, elevation: 6}}>
+        <View style={{width: 36, height: 36, borderRadius: 18, backgroundColor: ringing ? t.primary : t.green, alignItems: 'center', justifyContent: 'center'}}>
+          <Icon name="phoneFill" size={18} color="#fff" />
+        </View>
+        <View style={{flex: 1, marginLeft: 10}}>
+          <Text style={{color: '#fff', fontWeight: '700', fontSize: 15}} numberOfLines={1}>{who}</Text>
+          <Text style={{color: ringing ? '#7DB8FF' : '#6EE39A', fontSize: 12.5, fontVariant: ['tabular-nums']}}>{status}</Text>
+        </View>
+        <Tap
+          onPress={() => Native.hangUp()}
+          accessibilityRole="button"
+          accessibilityLabel={ringing ? 'Decline' : 'End call'}
+          style={{width: 38, height: 38, borderRadius: 19, backgroundColor: t.red, alignItems: 'center', justifyContent: 'center'}}>
+          <Icon name="endFill" size={18} color="#fff" />
+        </Tap>
+      </View>
+    </Tap>
   );
 }

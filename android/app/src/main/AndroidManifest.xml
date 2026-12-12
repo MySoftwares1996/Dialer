@@ -20,6 +20,18 @@
 
     <uses-feature android:name="android.hardware.telephony" android:required="true" />
 
+    <!-- The contact page lists actions other apps add to a contact (WhatsApp, Meet, Telegram…). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="vnd.android.cursor.item/*" />
+        </intent>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="org.telegram.messenger" />
+        <package android:name="com.google.android.apps.tachyon" />
+    </queries>
+
     <application
         android:name=".MainApplication"
         android:label="@string/app_name"

@@ -34,6 +34,8 @@ export function typeLabel(type: number): string {
 export interface CallGroup {
   latest: CallEntry;
   count: number;
+  /** Every call folded into this row (newest first). */
+  ids: number[];
 }
 
 /** Same caller if the numbers match; calls with no number (private/unknown) are never merged. */
@@ -49,7 +51,7 @@ export function groupCalls(list: CallEntry[]): CallGroup[] {
   while (i < list.length) {
     let j = i + 1;
     while (j < list.length && sameCaller(list[i], list[j])) j++;
-    out.push({latest: list[i], count: j - i});
+    out.push({latest: list[i], count: j - i, ids: list.slice(i, j).map(c => c.id)});
     i = j;
   }
   return out;

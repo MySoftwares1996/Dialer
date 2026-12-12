@@ -18,21 +18,6 @@ export interface ContactPerson {
   starred: boolean;
 }
 
-export interface LabeledValue {
-  label: string;
-  value: string;
-}
-
-export interface ContactDetails {
-  contactId: number;
-  name: string;
-  company: string | null;
-  photoUri: string | null;
-  starred: boolean;
-  phones: LabeledValue[];
-  emails: LabeledValue[];
-}
-
 export function toPeople(entries: ContactEntry[]): ContactPerson[] {
   const byId = new Map<number, ContactEntry[]>();
   for (const e of entries) {

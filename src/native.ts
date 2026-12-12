@@ -1,6 +1,7 @@
 import {DeviceEventEmitter, NativeModules} from 'react-native';
 import type {CallEntry} from './logic/recents';
-import type {ContactDetails, ContactEntry} from './logic/contacts';
+import type {ContactEntry} from './logic/contacts';
+import type {Account, ContactApp, ContactForm} from './logic/contactForm';
 
 /** Live call state pushed from the native CallManager. */
 export interface Participant {
@@ -82,7 +83,15 @@ function parse<T>(s: string | null | undefined): T | null {
 export const Native = {
   recents: async () => parse<CallEntry[]>(await N.getRecents()) ?? [],
   contacts: async () => parse<ContactEntry[]>(await N.getContacts()) ?? [],
-  contactDetails: async (id: number) => parse<ContactDetails>(await N.getContactDetails(id)),
+  // The app's own contact store: reading, editing and deleting never opens another Contacts app.
+  contactFull: async (id: number) => parse<ContactForm>(await N.getContactFull(id)),
+  contactApps: async (id: number) => parse<ContactApp[]>(await N.getContactApps(id)) ?? [],
+  openContactAction: (dataId: number, mime: string) => N.openContactAction(dataId, mime) as Promise<boolean>,
+  contactAccounts: async () => parse<Account[]>(await N.getContactAccounts()) ?? [],
+  saveContact: (form: Record<string, unknown>) => N.saveContact(JSON.stringify(form)) as Promise<number>,
+  deleteContact: (id: number) => N.deleteContact(id) as Promise<boolean>,
+  pickPhoto: () => N.pickPhoto() as Promise<string | null>,
+  pickRingtone: async (current: string | null) => parse<{uri: string | null; title: string | null}>(await N.pickRingtone(current)),
   watchData: () => N.startWatchingData() as Promise<boolean>,
 
   sims: async () => parse<Sim[]>(await N.getSims()) ?? [],
@@ -114,10 +123,7 @@ export const Native = {
 
   isDefaultDialer: () => N.isDefaultDialer() as Promise<boolean>,
   requestDefaultDialer: () => N.requestDefaultDialer() as Promise<boolean>,
-  addToContacts: (n: string) => N.addToContacts(n) as Promise<boolean>,
   sendSms: (n: string) => N.sendSms(n) as Promise<boolean>,
-  editContact: (id: number) => N.editContact(id) as Promise<boolean>,
-  openContact: (id: number) => N.openContact(id) as Promise<boolean>,
   setStarred: (id: number, on: boolean) => N.setStarred(id, on) as Promise<boolean>,
   deleteCallLog: (ids: number[]) => N.deleteCallLog(JSON.stringify(ids)) as Promise<boolean>,
   shareText: (t: string) => N.shareText(t) as Promise<boolean>,
@@ -127,6 +133,9 @@ export const Native = {
   openUrl: (u: string) => N.openUrl(u) as Promise<boolean>,
   playTone: (d: string) => N.playTone(d) as Promise<boolean>,
   haptic: () => N.haptic() as Promise<boolean>,
+  copyText: (text: string) => N.copyText(text) as Promise<boolean>,
+  isLocked: () => N.isLocked() as Promise<boolean>,
+  remindLater: (number: string, name: string | null, minutes: number) => N.remindLater(number, name, minutes) as Promise<boolean>,
   hasPermission: (p: string) => N.hasPermission(p) as Promise<boolean>,
 
   canBlock: () => N.canBlockNumbers() as Promise<boolean>,

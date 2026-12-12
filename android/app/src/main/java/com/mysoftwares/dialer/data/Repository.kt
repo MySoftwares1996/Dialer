@@ -9,8 +9,6 @@ import android.os.Bundle
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.ContactsContract.PhoneLookup
-import android.provider.ContactsContract.CommonDataKinds.Email as E
-import android.provider.ContactsContract.CommonDataKinds.Organization as O
 import android.provider.ContactsContract.CommonDataKinds.Phone as P
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
@@ -42,18 +40,6 @@ data class ContactPerson(
     val numbers: List<String>,
     val photoUri: String?,
     val starred: Boolean,
-)
-
-data class LabeledValue(val label: String, val value: String)
-
-data class ContactDetails(
-    val contactId: Long,
-    val name: String,
-    val company: String?,
-    val photoUri: String?,
-    val starred: Boolean,
-    val phones: List<LabeledValue>,
-    val emails: List<LabeledValue>,
 )
 
 fun List<ContactEntry>.toPeople(): List<ContactPerson> =
@@ -134,44 +120,6 @@ object Repository {
             }
         }
         out.distinctBy { it.name to it.number.filter(Char::isDigit) }
-    }
-
-    suspend fun contactDetails(ctx: Context, contactId: Long): ContactDetails? = withContext(Dispatchers.IO) {
-        if (!ctx.has(Manifest.permission.READ_CONTACTS)) return@withContext null
-        runCatching {
-            val cr = ctx.contentResolver
-            val id = arrayOf(contactId.toString())
-            var name = ""
-            var starred = false
-            var photo: String? = null
-            cr.query(ContactsContract.Contacts.CONTENT_URI,
-                arrayOf(ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.Contacts.STARRED, ContactsContract.Contacts.PHOTO_URI),
-                "${ContactsContract.Contacts._ID}=?", id, null)?.use {
-                if (it.moveToFirst()) { name = it.getString(0).orEmpty(); starred = it.getInt(1) == 1; photo = it.getString(2) }
-            }
-            val phones = ArrayList<LabeledValue>()
-            cr.query(P.CONTENT_URI, arrayOf(P.NUMBER, P.TYPE, P.LABEL), "${P.CONTACT_ID}=?", id, null)?.use {
-                while (it.moveToNext()) {
-                    val n = it.getString(0) ?: continue
-                    phones += LabeledValue(P.getTypeLabel(ctx.resources, it.getInt(1), it.getString(2)).toString(), n)
-                }
-            }
-            val emails = ArrayList<LabeledValue>()
-            cr.query(E.CONTENT_URI, arrayOf(E.ADDRESS, E.TYPE, E.LABEL), "${E.CONTACT_ID}=?", id, null)?.use {
-                while (it.moveToNext()) {
-                    val a = it.getString(0) ?: continue
-                    emails += LabeledValue(E.getTypeLabel(ctx.resources, it.getInt(1), it.getString(2)).toString(), a)
-                }
-            }
-            var company: String? = null
-            cr.query(ContactsContract.Data.CONTENT_URI, arrayOf(O.COMPANY, O.TITLE),
-                "${ContactsContract.Data.CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?",
-                arrayOf(contactId.toString(), O.CONTENT_ITEM_TYPE), null)?.use {
-                if (it.moveToFirst()) company = listOfNotNull(it.getString(1), it.getString(0)).filter { x -> x.isNotBlank() }.joinToString(", ").ifBlank { null }
-            }
-            ContactDetails(contactId, name, company, photo, starred,
-                phones.distinctBy { it.value.filter(Char::isDigit) }, emails.distinctBy { it.value.lowercase() })
-        }.getOrNull()
     }
 
     /** Resolve a display name for a number; null when unknown or permission is missing. */

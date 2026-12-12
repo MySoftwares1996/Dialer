@@ -1,7 +1,10 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {ActivityIndicator, Pressable, ScrollView, Switch, Text, View} from 'react-native';
-import {Btn, Card, CardTitle, Chip, Dialog, Muted, Row, Section} from '../components/ui';
-import {Icon, IconName} from '../components/Icon';
+import {ScrollView, Text, View} from 'react-native';
+import Svg, {Circle} from 'react-native-svg';
+import {Button, Cell, Confirm, Glass, Group, Segmented, Switch} from '../components/ui';
+import {AppIcon} from '../components/AppIcon';
+import {Icon} from '../components/Icon';
+import {BAR_SPACE} from '../components/GlassBar';
 import {Native, Sim, VersionInfo} from '../native';
 import {loadPrefs, usePrefs} from '../prefs';
 import {useTheme} from '../theme';
@@ -18,40 +21,18 @@ export type SettingsPage = 'calls' | 'recordings' | 'blocked' | 'updates' | 'dis
 export const PAGE_TITLES: Record<SettingsPage, string> = {
   calls: 'Calls',
   recordings: 'Recordings',
-  blocked: 'Blocked numbers',
-  updates: 'Updates',
-  display: 'Display & sounds',
-  about: 'About & help',
+  blocked: 'Blocked Numbers',
+  updates: 'Software Update',
+  display: 'Display & Sounds',
+  about: 'About',
 };
 
+/** A settings row with an iOS switch. */
 function Toggle({label, hint, value, onChange}: {label: string; hint?: string; value: boolean; onChange: (v: boolean) => void}) {
-  const t = useTheme();
-  return (
-    <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{checked: value}} android_ripple={{color: t.surfaceAlt}} style={{flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 18}}>
-      <View style={{flex: 1, paddingRight: 8}}>
-        <Text style={{color: t.text, fontSize: 16}}>{label}</Text>
-        {hint ? <Muted style={{marginTop: 2}}>{hint}</Muted> : null}
-      </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{true: t.primary, false: t.line}} thumbColor="#fff" />
-    </Pressable>
-  );
+  return <Cell title={label} subtitle={hint} onPress={() => onChange(!value)} right={<Switch value={value} onValueChange={onChange} label={label} />} />;
 }
 
-function Entry({icon, color, title, sub, onPress}: {icon: IconName; color: string; title: string; sub?: string; onPress: () => void}) {
-  const t = useTheme();
-  return (
-    <Pressable onPress={onPress} android_ripple={{color: t.surfaceAlt}} accessibilityRole="button" accessibilityLabel={title} style={{flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 18}}>
-      <View style={{width: 40, height: 40, borderRadius: 12, backgroundColor: color, alignItems: 'center', justifyContent: 'center', marginRight: 16}}>
-        <Icon name={icon} size={21} color="#fff" />
-      </View>
-      <View style={{flex: 1}}>
-        <Text style={{color: t.text, fontSize: 16}}>{title}</Text>
-        {sub ? <Muted style={{marginTop: 2}}>{sub}</Muted> : null}
-      </View>
-      <Icon name="chevron" size={20} color={t.sub} />
-    </Pressable>
-  );
-}
+const scroll = {paddingTop: 4, paddingBottom: BAR_SPACE / 2};
 
 export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPage: (p: SettingsPage) => void}) {
   const t = useTheme();
@@ -83,50 +64,63 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
   }
 
   return (
-    <ScrollView contentContainerStyle={{paddingBottom: 24}}>
+    <ScrollView contentContainerStyle={scroll}>
+      <Glass radius={26} style={{marginHorizontal: 16, marginTop: 8, padding: 16, flexDirection: 'row', alignItems: 'center'}}>
+        <View style={{borderRadius: 18, overflow: 'hidden'}}>
+          <AppIcon size={62} />
+        </View>
+        <View style={{flex: 1, marginLeft: 14}}>
+          <Text style={{color: t.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.4}}>Dialer</Text>
+          <Text style={{color: t.sub, fontSize: 13.5, marginTop: 2}}>{ver ? `Version ${ver.name}` : ' '}</Text>
+          <Text style={{color: isDefault ? t.green : t.orange, fontSize: 13, fontWeight: '600', marginTop: 2}}>{isDefault ? 'Default phone app' : 'Not your default phone app'}</Text>
+        </View>
+      </Glass>
       {!isDefault ? (
-        <Card style={{margin: 16}}>
-          <CardTitle>Make Dialer your phone app</CardTitle>
-          <Muted style={{marginBottom: 10}}>Needed to answer calls, record them and block numbers.</Muted>
-          <View style={{flexDirection: 'row'}}>
-            <Btn label="Make default" onPress={async () => { await Native.requestDefaultDialer(); refresh(); }} />
-          </View>
-        </Card>
+        <Group footer="Needed to answer calls, record them and block numbers.">
+          <Cell icon="phoneFill" color={t.green} title="Make Dialer Your Phone App" titleColor={t.primary} onPress={async () => { await Native.requestDefaultDialer().catch(() => false); refresh(); }} />
+        </Group>
       ) : null}
-      <Entry icon="phone" color={t.green} title="Calls" sub="Default SIM, flash, flip to silence, ringtone" onPress={() => onPage('calls')} />
-      <Entry icon="record" color={t.red} title="Recordings" sub="Saved calls, auto-delete" onPress={() => onPage('recordings')} />
-      <Entry icon="block" color="#6B5BD2" title="Blocked numbers" onPress={() => onPage('blocked')} />
-      <Entry icon="download" color="#0A84C6" title="Updates" sub={ver ? `Version ${ver.name}` : undefined} onPress={() => onPage('updates')} />
-      <Entry icon="sun" color="#B7791F" title="Display & sounds" sub="Theme, keypad tones, larger buttons" onPress={() => onPage('display')} />
-      <Entry icon="info" color="#5A5F7D" title="About & help" sub="Version, crash report, export calls" onPress={() => onPage('about')} />
+      <Group>
+        <Cell icon="phoneFill" color={t.green} title="Calls" chevron onPress={() => onPage('calls')} />
+        <Cell icon="record" color={t.red} title="Recordings" chevron onPress={() => onPage('recordings')} />
+        <Cell icon="block" color={t.indigo} title="Blocked Numbers" chevron onPress={() => onPage('blocked')} />
+      </Group>
+      <Group>
+        <Cell icon="sun" color={t.orange} title="Display & Sounds" chevron onPress={() => onPage('display')} />
+        <Cell icon="download" color={t.teal} title="Software Update" chevron onPress={() => onPage('updates')} />
+        <Cell icon="info" color={t.gray} title="About" chevron onPress={() => onPage('about')} />
+      </Group>
     </ScrollView>
   );
 }
 
 function CallsPage() {
+  const t = useTheme();
   const {get, set} = usePrefs();
   const [sims, setSims] = useState<Sim[]>([]);
   useEffect(() => {
     Native.sims().then(setSims).catch(() => {});
   }, []);
+  const current = get('default_sim') as string | null;
   return (
-    <ScrollView contentContainerStyle={{paddingBottom: 24}}>
+    <ScrollView contentContainerStyle={scroll}>
       {sims.length > 1 ? (
-        <View style={{paddingHorizontal: 18, paddingVertical: 8}}>
-          <Muted>Default SIM for calls</Muted>
-          <View style={{flexDirection: 'row', flexWrap: 'wrap'}}>
-            <Chip label="Ask every time" selected={!get('default_sim')} onPress={() => set('default_sim', null)} />
-            {sims.map((sim, i) => (
-              <Chip key={sim.id} label={`SIM ${i + 1} · ${sim.label}`} selected={get('default_sim') === sim.id} onPress={() => set('default_sim', sim.id)} />
-            ))}
-          </View>
-        </View>
+        <Group header="Default SIM for calls">
+          <Cell title="Ask Every Time" onPress={() => set('default_sim', null)} right={!current ? <Icon name="check" size={20} color={t.primary} strokeWidth={2.6} /> : undefined} />
+          {sims.map((sim, i) => (
+            <Cell key={sim.id} title={`SIM ${i + 1} · ${sim.label}`} onPress={() => set('default_sim', sim.id)} right={current === sim.id ? <Icon name="check" size={20} color={t.primary} strokeWidth={2.6} /> : undefined} />
+          ))}
+        </Group>
       ) : null}
-      <Toggle label="Flash LED when ringing" value={get('flash_ring')} onChange={v => set('flash_ring', v)} />
-      <Toggle label="Flip to silence" hint="Turn the phone face-down to silence a ringing call." value={get('flip_silence')} onChange={v => set('flip_silence', v)} />
-      <Toggle label="Keep screen on during calls" value={get('keep_screen')} onChange={v => set('keep_screen', v)} />
-      <Toggle label="Speak caller name" hint="Reads the caller's name aloud when ringing." value={get('speak_caller')} onChange={v => set('speak_caller', v)} />
-      <Row title="Ringtone & vibration" subtitle="Opens system sound settings" onPress={() => Native.openSoundSettings()} />
+      <Group header="When ringing">
+        <Toggle label="Flash LED" value={get('flash_ring')} onChange={v => set('flash_ring', v)} />
+        <Toggle label="Flip to Silence" hint="Turn the phone face-down to silence a ringing call." value={get('flip_silence')} onChange={v => set('flip_silence', v)} />
+        <Toggle label="Announce Callers" hint="Reads the caller's name aloud." value={get('speak_caller')} onChange={v => set('speak_caller', v)} />
+        <Cell title="Ringtone & Vibration" chevron onPress={() => Native.openSoundSettings()} />
+      </Group>
+      <Group header="During calls">
+        <Toggle label="Keep Screen On" value={get('keep_screen')} onChange={v => set('keep_screen', v)} />
+      </Group>
     </ScrollView>
   );
 }
@@ -134,11 +128,11 @@ function CallsPage() {
 function RecordingsPage() {
   const {get, set} = usePrefs();
   return (
-    <ScrollView contentContainerStyle={{paddingBottom: 24}}>
-      <Toggle label="Ask before every recording" hint="Otherwise the reminder shows only the first time." value={get('ask_record')} onChange={v => set('ask_record', v)} />
-      <View style={{paddingHorizontal: 12}}>
-        <RecordingsCard />
-      </View>
+    <ScrollView contentContainerStyle={scroll}>
+      <Group footer="Otherwise the reminder that the call is being recorded shows only the first time.">
+        <Toggle label="Ask Before Recording" value={get('ask_record')} onChange={v => set('ask_record', v)} />
+      </Group>
+      <RecordingsCard />
     </ScrollView>
   );
 }
@@ -146,19 +140,40 @@ function RecordingsPage() {
 function DisplayPage() {
   const {get, set} = usePrefs();
   return (
-    <ScrollView contentContainerStyle={{paddingBottom: 24}}>
-      <Section title="THEME" />
-      <View style={{flexDirection: 'row', paddingHorizontal: 18}}>
-        {['System', 'Dark', 'Light'].map((l, i) => (
-          <Chip key={l} label={l} selected={get('theme_mode') === i} onPress={() => set('theme_mode', i)} />
-        ))}
-      </View>
-      <Section title="KEYPAD" />
-      <Toggle label="Dial tones" value={get('dial_tones')} onChange={v => set('dial_tones', v)} />
-      <Toggle label="Vibrate on key press" value={get('dial_vibrate')} onChange={v => set('dial_vibrate', v)} />
-      <Section title="CALL SCREEN" />
-      <Toggle label="Larger call buttons" value={get('big_buttons')} onChange={v => set('big_buttons', v)} />
+    <ScrollView contentContainerStyle={scroll}>
+      <Group header="Appearance">
+        <View style={{padding: 12}}>
+          <Segmented options={['Automatic', 'Dark', 'Light']} selected={get('theme_mode') as number} onSelect={i => set('theme_mode', i)} />
+        </View>
+      </Group>
+      <Group header="Keypad">
+        <Toggle label="Dial Tones" value={get('dial_tones')} onChange={v => set('dial_tones', v)} />
+        <Toggle label="Vibrate on Key Press" value={get('dial_vibrate')} onChange={v => set('dial_vibrate', v)} />
+      </Group>
+      <Group header="Call screen">
+        <Toggle label="Larger Buttons" value={get('big_buttons')} onChange={v => set('big_buttons', v)} />
+      </Group>
     </ScrollView>
+  );
+}
+
+/** Circular progress for the download. */
+function Ring({progress, size = 64}: {progress: number; size?: number}) {
+  const t = useTheme();
+  const r = size / 2 - 5;
+  const c = 2 * Math.PI * r;
+  return (
+    <View style={{width: size, height: size, alignItems: 'center', justifyContent: 'center'}}>
+      <Svg width={size} height={size} style={{position: 'absolute'}}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={t.fillStrong} strokeWidth={5} fill="none" />
+        <Circle
+          cx={size / 2} cy={size / 2} r={r} stroke={t.primary} strokeWidth={5} fill="none" strokeLinecap="round"
+          strokeDasharray={`${c} ${c}`} strokeDashoffset={c * (1 - Math.max(0, Math.min(1, progress)))}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </Svg>
+      <Text style={{color: t.text, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums']}}>{`${Math.round(progress * 100)}%`}</Text>
+    </View>
   );
 }
 
@@ -172,49 +187,52 @@ function UpdatesPage({ver}: {ver: VersionInfo | null}) {
   const info = 'info' in s ? s.info : undefined;
 
   return (
-    <ScrollView contentContainerStyle={{padding: 16, paddingBottom: 24}}>
-      <Card>
-        <CardTitle>{`Installed: ${ver?.name ?? '…'}`}</CardTitle>
-        {skipped ? <Muted>{`Skipping version ${skipped}`}</Muted> : null}
-        {lastError ? <Text style={{color: t.red, marginTop: 6}}>{lastError}</Text> : null}
-        {s.kind === 'checking' ? <ActivityIndicator color={t.primary} style={{marginTop: 12}} /> : null}
-        {s.kind === 'uptodate' ? <Text style={{color: t.green, marginTop: 8}}>You're on the latest version.</Text> : null}
-        {info ? (
-          <View style={{marginTop: 10}}>
-            <Text style={{color: t.text, fontSize: 16, fontWeight: '600'}}>{`Version ${info.version} · ${formatBytes(info.sizeBytes)}`}</Text>
-            <Muted style={{marginTop: 6}}>{cleanReleaseNotes(info.notes) || 'Bug fixes and improvements.'}</Muted>
-          </View>
-        ) : null}
-        {s.kind === 'downloading' ? (
-          <View style={{marginTop: 12}}>
-            <View style={{height: 8, borderRadius: 4, backgroundColor: t.line, overflow: 'hidden'}}>
-              <View style={{height: 8, width: `${Math.round(s.progress * 100)}%`, backgroundColor: t.primary}} />
+    <ScrollView contentContainerStyle={scroll}>
+      <Glass radius={26} style={{marginHorizontal: 16, marginTop: 8, padding: 18}}>
+        <View style={{flexDirection: 'row', alignItems: 'center'}}>
+          {s.kind === 'downloading' ? (
+            <Ring progress={s.progress} />
+          ) : (
+            <View style={{borderRadius: 18, overflow: 'hidden'}}>
+              <AppIcon size={64} />
             </View>
-            <Muted style={{marginTop: 4}}>{`Downloading… ${Math.round(s.progress * 100)}%`}</Muted>
+          )}
+          <View style={{flex: 1, marginLeft: 14}}>
+            <Text style={{color: t.text, fontSize: 18, fontWeight: '800'}}>{info ? `Dialer ${info.version}` : `Dialer ${ver?.name ?? ''}`}</Text>
+            <Text style={{color: t.sub, fontSize: 13.5, marginTop: 2}}>
+              {s.kind === 'checking'
+                ? 'Checking for updates…'
+                : s.kind === 'downloading'
+                  ? 'Downloading…'
+                  : info
+                    ? `${formatBytes(info.sizeBytes)} · installed ${ver?.name ?? '…'}`
+                    : s.kind === 'uptodate'
+                      ? 'Dialer is up to date'
+                      : `Installed ${ver?.name ?? '…'}`}
+            </Text>
           </View>
-        ) : null}
-        {s.kind === 'needsPermission' ? (
-          <View style={{marginTop: 10}}>
-            <Muted>Allow Dialer to install updates, then come back here.</Muted>
-            <View style={{flexDirection: 'row', marginTop: 8}}>
-              <Btn label="Allow installs" onPress={up.allowInstalls} />
-            </View>
-          </View>
-        ) : null}
-        {s.kind === 'error' ? <Text style={{color: t.red, marginTop: 8}}>{s.message}</Text> : null}
-        <View style={{flexDirection: 'row', flexWrap: 'wrap', marginTop: 12}}>
-          {info && (s.kind === 'available' || s.kind === 'error') ? (
+        </View>
+        {info ? <Text style={{color: t.text, fontSize: 14.5, lineHeight: 21, marginTop: 14}}>{cleanReleaseNotes(info.notes) || 'Bug fixes and improvements.'}</Text> : null}
+        {s.kind === 'needsPermission' ? <Text style={{color: t.sub, fontSize: 14, marginTop: 12}}>Allow Dialer to install updates, then come back here.</Text> : null}
+        {s.kind === 'error' ? <Text style={{color: t.red, fontSize: 14, marginTop: 12}}>{s.message}</Text> : lastError ? <Text style={{color: t.red, fontSize: 13.5, marginTop: 12}}>{lastError}</Text> : null}
+        {skipped ? <Text style={{color: t.sub, fontSize: 13, marginTop: 8}}>{`Skipping version ${skipped}`}</Text> : null}
+        <View style={{marginTop: 16, gap: 8}}>
+          {s.kind === 'needsPermission' ? (
+            <Button label="Allow Installs" onPress={up.allowInstalls} />
+          ) : info && (s.kind === 'available' || s.kind === 'error') ? (
             <>
-              <Btn label={s.kind === 'error' ? 'Try again' : 'Update now'} onPress={() => up.install(info)} />
-              <Btn kind="text" label="Skip this version" onPress={() => up.skip(info)} />
+              <Button label={s.kind === 'error' ? 'Try Again' : 'Update Now'} onPress={() => up.install(info)} />
+              <Button kind="plain" label="Skip This Version" onPress={() => up.skip(info)} />
             </>
           ) : s.kind !== 'checking' && s.kind !== 'downloading' ? (
-            <Btn kind="tonal" label="Check for updates" onPress={up.check} />
+            <Button kind="tinted" label="Check for Updates" onPress={up.check} />
           ) : null}
         </View>
-      </Card>
-      <Toggle label="Update automatically" hint="Checks in the background about once a day." value={get('auto_update')} onChange={v => { set('auto_update', v); Native.rescheduleUpdates(); }} />
-      <Toggle label="Allow on mobile data" value={get('update_mobile')} onChange={v => { set('update_mobile', v); Native.rescheduleUpdates(); }} />
+      </Glass>
+      <Group footer="Checks in the background about once a day.">
+        <Toggle label="Automatic Updates" value={get('auto_update')} onChange={v => { set('auto_update', v); Native.rescheduleUpdates().catch(() => {}); }} />
+        <Toggle label="Use Mobile Data" value={get('update_mobile')} onChange={v => { set('update_mobile', v); Native.rescheduleUpdates().catch(() => {}); }} />
+      </Group>
     </ScrollView>
   );
 }
@@ -229,36 +247,33 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
   }, []);
   const exportCsv = async () => {
     if (recents.length === 0) return toast('No calls to export');
-    await Native.shareCsv(toCsv(recents, c => c.name ?? index.find(c.number)?.name ?? null));
+    await Native.shareCsv(toCsv(recents, c => c.name ?? index.find(c.number)?.name ?? null)).catch(() => {});
   };
   return (
-    <ScrollView contentContainerStyle={{paddingBottom: 24}}>
-      <View style={{alignItems: 'center', paddingVertical: 20}}>
-        <View style={{width: 72, height: 72, borderRadius: 20, backgroundColor: '#0A84C6', alignItems: 'center', justifyContent: 'center'}}>
-          <Icon name="phone" size={36} color="#fff" />
+    <ScrollView contentContainerStyle={scroll}>
+      <View style={{alignItems: 'center', paddingTop: 14, paddingBottom: 8}}>
+        <View style={{borderRadius: 24, overflow: 'hidden', elevation: 6}}>
+          <AppIcon size={86} />
         </View>
-        <Text style={{color: t.text, fontSize: 22, marginTop: 10}}>Dialer</Text>
-        <Muted>{`Version ${ver?.name ?? ''} (${ver?.code ?? ''}) · Android API ${ver?.sdk ?? ''}`}</Muted>
+        <Text style={{color: t.text, fontSize: 24, fontWeight: '800', marginTop: 12}}>Dialer</Text>
+        <Text style={{color: t.sub, fontSize: 13.5, marginTop: 2}}>{ver ? `Version ${ver.name} (${ver.code}) · Android API ${ver.sdk}` : ' '}</Text>
       </View>
-      <Row title="Export call history (CSV)" subtitle="Share a spreadsheet of your recent calls" onPress={exportCsv} />
-      <Row title="Source code" subtitle={ver ? `github.com/${ver.repo}` : undefined} onPress={() => ver && Native.openUrl(`https://github.com/${ver.repo}`)} />
-      <Row title="Open-source licences" onPress={() => setLicences(true)} />
-      <Row title="App permissions & battery" onPress={() => Native.openAppSettings()} />
-      <Section title="CRASH REPORT" />
-      {crash ? (
-        <Card style={{marginHorizontal: 16}}>
-          <Muted>{crash.split('\n').slice(0, 4).join('\n')}</Muted>
-          <View style={{flexDirection: 'row', marginTop: 8}}>
-            <Btn kind="tonal" label="Share" onPress={() => Native.shareCrash()} />
-            <Btn kind="text" label="Clear" onPress={async () => { await Native.clearCrash(); setCrash(null); }} />
-          </View>
-        </Card>
-      ) : (
-        <Muted style={{paddingHorizontal: 18, paddingVertical: 8}}>No crashes recorded.</Muted>
-      )}
-      <Dialog visible={licences} title="Open-source licences" cancel="Close" onCancel={() => setLicences(false)}>
-        <Text style={{color: t.text}}>React Native, React, Hermes (MIT) · react-native-svg (MIT) · AndroidX, Kotlin coroutines (Apache 2.0)</Text>
-      </Dialog>
+      <Group>
+        <Cell icon="share" color={t.green} title="Export Call History" subtitle="Share a spreadsheet (CSV) of your recent calls" onPress={exportCsv} />
+        <Cell icon="globe" color={t.primary} title="Source Code" value={ver ? ver.repo : undefined} chevron onPress={() => ver && Native.openUrl(`https://github.com/${ver.repo}`)} />
+        <Cell icon="note" color={t.gray} title="Open-Source Licences" chevron onPress={() => setLicences(true)} />
+        <Cell icon="shield" color={t.indigo} title="Permissions & Battery" chevron onPress={() => Native.openAppSettings()} />
+      </Group>
+      <Group header="Crash report" footer={crash ? undefined : 'No crashes recorded.'}>
+        {crash ? <Text style={{color: t.sub, fontSize: 12.5, padding: 14, fontFamily: 'monospace'}} numberOfLines={6}>{crash}</Text> : null}
+        {crash ? <Cell title="Share Report" titleColor={t.primary} onPress={() => Native.shareCrash()} /> : null}
+        {crash ? <Cell title="Clear" destructive onPress={async () => { await Native.clearCrash().catch(() => {}); setCrash(null); }} /> : null}
+      </Group>
+      <Confirm visible={licences} title="Open-Source Licences" cancel="Close" onCancel={() => setLicences(false)}>
+        <Text style={{color: t.text, fontSize: 13.5, lineHeight: 19, textAlign: 'center'}}>
+          {'React Native, React, Hermes · react-native-svg · react-native-gesture-handler · @react-native-community/blur (MIT)\nBlurView by Dimezis · AndroidX · Kotlin coroutines (Apache 2.0)'}
+        </Text>
+      </Confirm>
     </ScrollView>
   );
 }

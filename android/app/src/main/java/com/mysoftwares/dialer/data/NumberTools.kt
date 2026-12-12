@@ -7,7 +7,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.BlockedNumberContract
 import android.provider.CallLog
-import android.provider.ContactsContract
 
 /** Small system-intent helpers shared by Recents, the keypad and the call-ended screen. */
 object NumberTools {
@@ -18,12 +17,6 @@ object NumberTools {
             // No app can handle it (e.g. tablets without SMS); nothing sensible to do.
         }
     }
-
-    fun addToContacts(ctx: Context, number: String) = start(
-        ctx,
-        Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
-            .putExtra(ContactsContract.Intents.Insert.PHONE, number),
-    )
 
     fun sendMessage(ctx: Context, number: String) =
         start(ctx, Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)))
