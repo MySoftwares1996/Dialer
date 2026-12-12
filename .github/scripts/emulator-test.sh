@@ -10,7 +10,15 @@ FIND=.github/scripts/find_view.py
 mkdir -p shots
 FAIL=0
 
-dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1 || : > ui.xml; }
+# Read the view tree. Never reuse an old file: uiautomator fails ("could not get idle state") while a view
+# keeps changing, e.g. a ticking call timer, and a stale dump would describe the previous screen.
+dump() {
+  adb shell rm -f /sdcard/ui.xml
+  local out; out=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1)
+  if ! adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1; then : > ui.xml; DUMP_ERR="$out"; else DUMP_ERR=""; fi
+}
+# Wait up to $2 s for a line matching $1 in the app's log.
+wait_log() { for _ in $(seq 1 "$2"); do adb logcat -d -s ReactNativeJS:* DialerCall:* | grep -q "$1" && return 0; sleep 1; done; return 1; }
 shot() { adb exec-out screencap -p > "shots/$1.png"; echo "screenshot $1"; }
 on_screen() { dump; python3 "$FIND" ui.xml --list; }
 
@@ -113,14 +121,17 @@ if [ $ROLE -eq 1 ]; then
   if XY=$(wait_for "Answer" 20); then
     echo "Answer button at $XY"
     adb shell input tap $XY
-    sleep 5; shot 09-in-call
-    echo "--- after Answer: telecom ---"
-    adb shell dumpsys telecom | grep -iE "Call TC@|state|answer" | head -25
-    echo "--- after Answer: screen power ---"
-    adb shell dumpsys power | grep -iE "mWakefulness=|PROXIMITY" | head -5
-    echo "--- after Answer: app log (native call state -> bridge -> JS) ---"
+    if wait_log "screen=active" 10; then echo "PASS: call answered, call screen switched to the in-call controls"
+    else echo "::warning::call screen did not switch to the in-call controls"; fi
+    sleep 3; shot 09-in-call
+    dump; [ -n "$DUMP_ERR" ] && echo "(view tree unreadable during the call, as expected with a ticking timer: $DUMP_ERR)"
+    echo "--- caller hangs up ---"
+    adb emu gsm cancel 5551234
+    if wait_log "screen=ended" 10; then echo "PASS: call-ended screen shown"; sleep 1; shot 10-call-ended
+    else echo "::warning::call-ended screen not shown"; fi
+    sleep 8
+    echo "--- app log (native call state -> bridge -> JS -> screen) ---"
     adb logcat -d -s DialerCall:* ReactNativeJS:* AndroidRuntime:E | tail -40
-    soft_tap "End call" 15 && { sleep 2; shot 10-call-ended; }
   else
     echo "::warning::'Answer' not found. On screen: $(on_screen)"
   fi

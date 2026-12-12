@@ -20,6 +20,13 @@ export default function InCallRoot() {
     loadPrefs();
   }, []);
 
+  // One log line per layout change (ringing / active / ended): lets the emulator test follow the screen
+  // even while the ticking call timer keeps UI-inspection tools from reading the view tree.
+  const phase = ui ? (ui.state === CALL_STATE.RINGING ? 'ringing' : 'active') : ended ? 'ended' : 'none';
+  useEffect(() => {
+    console.log(`[call] screen=${phase}`);
+  }, [phase]);
+
   // Nothing left to show: let the activity go.
   useEffect(() => {
     if (!ui && !ended) {
