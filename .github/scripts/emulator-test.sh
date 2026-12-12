@@ -20,16 +20,18 @@ shot() { adb exec-out screencap -p > "shots/$1.png"; echo "screenshot $1"; }
 # Like tap, but a missing view is only a warning (for steps that depend on emulator telephony).
 soft_tap() { local f=$FAIL; tap "$1"; local r=$?; FAIL=$f; [ $r -eq 0 ] || echo "::warning::'$1' not found"; return $r; }
 
-# Tap the centre of the first view whose content-desc equals $1.
+# Tap the centre of the first view whose content-desc (or, failing that, text) equals $1.
 tap() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
   XY=$(python3 - "$1" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 want = sys.argv[1]
-for n in ET.parse('ui.xml').iter('node'):
-    if n.get('content-desc') == want:
-        x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds')))
+nodes = list(ET.parse('ui.xml').iter('node'))
+for attr in ('content-desc', 'text'):
+    hit = next((n for n in nodes if (n.get(attr) or '').strip().lower() == want.lower()), None)
+    if hit is not None:
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', hit.get('bounds')))
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
 PY
@@ -53,9 +55,11 @@ tap "Back"
 tap "Recents" && shot 07-recents-again
 
 # Ring the emulator and drive the React Native call screen (warnings only: emulator telephony can be flaky).
+# While the phone is in use Android shows the incoming call as a heads-up notification with Answer/Decline.
 adb emu gsm call 5551234
 sleep 8
 shot 08-incoming
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml shots/08-incoming.xml >/dev/null 2>&1
 if soft_tap "Answer"; then
   sleep 3; shot 09-in-call
   soft_tap "End call" && { sleep 2; shot 10-call-ended; }

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
+import com.facebook.react.ReactApplication
 
 /** Bound by Telecom while we hold the default-dialer role. */
 @Suppress("DEPRECATION")
@@ -15,6 +16,7 @@ class CallService : InCallService() {
     }
 
     override fun onCallAdded(call: Call) {
+        warmUpReact()
         CallManager.onCallAdded(this, call)
         // Outgoing calls open the UI immediately; incoming ones use the full-screen notification.
         if (call.state == Call.STATE_DIALING || call.state == Call.STATE_CONNECTING) {
@@ -22,6 +24,17 @@ class CallService : InCallService() {
                 Intent(this, InCallActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             )
+        }
+    }
+
+    /**
+     * Start loading the JavaScript engine the moment a call arrives, so the React Native call screen is
+     * ready by the time the user opens it (instead of a black screen while JS boots from cold).
+     */
+    private fun warmUpReact() {
+        runCatching {
+            val rim = (application as ReactApplication).reactNativeHost.reactInstanceManager
+            if (!rim.hasStartedCreatingInitialContext()) rim.createReactContextInBackground()
         }
     }
 
