@@ -135,30 +135,32 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
     }
 }
 
-/** Rounded "pill" bar; the selected item gets its own highlighted pill. */
+/** Flat edge-to-edge bar attached to the bottom; the selected item keeps a soft highlight. */
 @Composable
 private fun FloatingNav(selected: Int, onSelect: (Int) -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
     Surface(
-        modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(40.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant,
         tonalElevation = 3.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
     ) {
-        Row(Modifier.padding(6.dp)) {
-            NAV.forEach { item ->
-                val isSel = selected == item.tab
-                val tint = if (isSel) primary else MaterialTheme.colorScheme.onSurface
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(32.dp))
-                        .background(if (isSel) primary.copy(alpha = 0.18f) else Color.Transparent)
-                        .clickable { onSelect(item.tab) }
-                        .padding(vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(item.icon, item.label, tint = tint, modifier = Modifier.size(28.dp))
-                    Text(item.label, color = tint, fontSize = 12.sp, maxLines = 1)
+        Column {
+            HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+            // Insets inside the surface so the bar colour extends under the gesture area.
+            Row(Modifier.navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
+                NAV.forEach { item ->
+                    val isSel = selected == item.tab
+                    val tint = if (isSel) primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                            .background(if (isSel) primary.copy(alpha = 0.16f) else Color.Transparent)
+                            .clickable { onSelect(item.tab) }
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(item.icon, item.label, tint = tint, modifier = Modifier.size(26.dp))
+                        Text(item.label, color = tint, fontSize = 12.sp, maxLines = 1)
+                    }
                 }
             }
         }
