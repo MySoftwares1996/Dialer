@@ -108,11 +108,8 @@ private fun InCallScreen(onFinish: () -> Unit) {
                 current.name ?: DialUtils.format(current.number).ifBlank { "Unknown" },
                 fontSize = 44.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, maxLines = 2,
             )
-            if (current.name != null && current.number.isNotBlank()) {
-                Text(DialUtils.format(current.number), color = Dim, fontSize = 16.sp)
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(status, color = Dim, fontSize = 24.sp, fontWeight = FontWeight.Light)
+            Spacer(Modifier.height(12.dp))
+            Text(status, color = Dim, fontSize = 28.sp, fontWeight = FontWeight.Light)
 
             current.heldLabel?.let { held ->
                 Spacer(Modifier.height(20.dp))
@@ -144,32 +141,30 @@ private fun InCallScreen(onFinish: () -> Unit) {
                         CallButton(Icons.AutoMirrored.Filled.VolumeUp, "speaker", speaker) { CallManager.setSpeaker(!speaker) }
                     }
                     Spacer(Modifier.height(16.dp))
-                    ButtonRow {
-                        CallButton(Icons.Filled.Pause, "hold", current.state == Call.STATE_HOLDING) { CallManager.toggleHold() }
-                        CallButton(Icons.Filled.PersonAdd, "add call", false) { openMain(MainActivity.TAB_KEYPAD) }
-                        CallButton(Icons.Filled.CallMerge, "merge", false, enabled = current.canMerge) { CallManager.merge() }
-                    }
-                    Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth()) {
                         Spacer(Modifier.weight(0.5f))
-                        Cell {
-                            CallButton(Icons.Filled.FiberManualRecord, if (recording) "stop" else "record", recording) {
-                                when {
-                                    recording -> CallRecorder.stop()
-                                    prefs.getBoolean("consent", false) -> beginRecording()
-                                    else -> askConsent = true
-                                }
+                        CallButton(Icons.Filled.Pause, "hold", current.state == Call.STATE_HOLDING) { CallManager.toggleHold() }
+                        CallButton(Icons.Filled.People, "contacts", false) { openMain(MainActivity.TAB_CONTACTS) }
+                        Spacer(Modifier.weight(0.5f))
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    ButtonRow {
+                        CallButton(Icons.Filled.PersonAdd, "add call", false) { openMain(MainActivity.TAB_KEYPAD) }
+                        CallButton(Icons.Filled.FiberManualRecord, if (recording) "stop" else "record", recording) {
+                            when {
+                                recording -> CallRecorder.stop()
+                                prefs.getBoolean("consent", false) -> beginRecording()
+                                else -> askConsent = true
                             }
                         }
-                        Cell { CallButton(Icons.Filled.People, "contacts", false) { openMain(MainActivity.TAB_CONTACTS) } }
-                        Spacer(Modifier.weight(0.5f))
+                        CallButton(Icons.Filled.CallMerge, "merge", false, enabled = current.canMerge) { CallManager.merge() }
                     }
                 }
             }
 
             if (!ringing) {
                 Spacer(Modifier.height(28.dp))
-                CircleAction(Icons.Filled.CallEnd, "End call", EndRed, 80.dp) { CallManager.hangUp() }
+                CircleAction(Icons.Filled.CallEnd, "End call", EndRed, 88.dp) { CallManager.hangUp() }
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -217,13 +212,13 @@ private fun RowScope.CallButton(icon: ImageVector, label: String, active: Boolea
     Cell {
         Column(Modifier.alpha(if (enabled) 1f else 0.35f), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.size(76.dp).clip(CircleShape)
+                Modifier.size(88.dp).clip(CircleShape)
                     .background(if (active) Color.White else ButtonGrey)
                     .clickable(enabled = enabled, onClick = onClick),
                 contentAlignment = Alignment.Center,
-            ) { Icon(icon, label, tint = if (active) Color.Black else Color.White, modifier = Modifier.size(34.dp)) }
+            ) { Icon(icon, label, tint = if (active) Color.Black else Color.White, modifier = Modifier.size(38.dp)) }
             Spacer(Modifier.height(6.dp))
-            Text(label, fontSize = 17.sp)
+            Text(label, fontSize = 19.sp)
         }
     }
 }
