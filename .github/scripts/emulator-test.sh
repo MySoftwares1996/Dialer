@@ -116,6 +116,8 @@ if [ $ROLE -eq 1 ]; then
     sleep 5; shot 09-in-call
     echo "--- after Answer: telecom ---"
     adb shell dumpsys telecom | grep -iE "Call TC@|state|answer" | head -25
+    echo "--- after Answer: screen power ---"
+    adb shell dumpsys power | grep -iE "mWakefulness=|PROXIMITY" | head -5
     echo "--- after Answer: app log (native call state -> bridge -> JS) ---"
     adb logcat -d -s DialerCall:* ReactNativeJS:* AndroidRuntime:E | tail -40
     soft_tap "End call" 15 && { sleep 2; shot 10-call-ended; }

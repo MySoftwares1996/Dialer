@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.PowerManager
 import android.speech.tts.TextToSpeech
+import android.util.Log
 import android.view.WindowManager
 import com.mysoftwares.dialer.data.AppPrefs
 import android.telecom.Call
@@ -40,6 +41,16 @@ class InCallActivity : ReactActivity() {
         lifecycleScope.launch { CallManager.audio.collect { updateProximity() } }
     }
 
+    override fun onResume() {
+        super.onResume()
+        Log.i("DialerCall", "call screen resumed")
+    }
+
+    override fun onPause() {
+        Log.i("DialerCall", "call screen paused")
+        super.onPause()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -57,11 +68,14 @@ class InCallActivity : ReactActivity() {
     /** Blank the screen against your ear (earpiece route only) so cheeks can't press buttons. */
     private fun updateProximity() {
         val ui = CallManager.ui.value
-        val route = CallManager.audio.value?.route ?: CallAudioState.ROUTE_EARPIECE
+        // Only blank the screen once the route is KNOWN to be the earpiece: assuming it while the audio state
+        // is still unknown turned the display off (and froze the call screen) on speaker/Bluetooth calls.
+        val route = CallManager.audio.value?.route
         val want = ui != null && route == CallAudioState.ROUTE_EARPIECE &&
             (ui.state == Call.STATE_ACTIVE || ui.state == Call.STATE_DIALING || ui.state == Call.STATE_CONNECTING)
         val pm = getSystemService(PowerManager::class.java)
         if (want && proximity == null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+            Log.i("DialerCall", "proximity lock on (earpiece)")
             proximity = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "dialer:proximity").apply {
                 setReferenceCounted(false)
                 acquire(2 * 60 * 60 * 1000L)
@@ -88,6 +102,7 @@ class InCallActivity : ReactActivity() {
     }
 
     private fun releaseProximity() {
+        if (proximity != null) Log.i("DialerCall", "proximity lock off")
         proximity?.takeIf { it.isHeld }?.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)
         proximity = null
     }

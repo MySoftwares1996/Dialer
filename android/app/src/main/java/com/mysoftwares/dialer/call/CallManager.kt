@@ -131,7 +131,10 @@ object CallManager {
         refresh()
     }
 
-    fun updateAudio(state: CallAudioState?) { _audio.value = state }
+    fun updateAudio(state: CallAudioState?) {
+        Log.i(TAG, "audio route=${state?.route} mask=${state?.supportedRouteMask}")
+        _audio.value = state
+    }
 
     private fun numberOf(call: Call) = call.details?.handle?.schemeSpecificPart.orEmpty()
 
