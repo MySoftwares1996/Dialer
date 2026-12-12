@@ -22,7 +22,7 @@ data class CallEntry(
     val durationSec: Long,
 )
 
-data class ContactEntry(val id: Long, val name: String, val number: String)
+data class ContactEntry(val id: Long, val name: String, val number: String, val starred: Boolean = false)
 
 fun Context.has(permission: String) =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
@@ -65,6 +65,7 @@ object Repository {
             ContactsContract.CommonDataKinds.Phone._ID,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
             ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ContactsContract.CommonDataKinds.Phone.STARRED,
         )
         val out = ArrayList<ContactEntry>()
         runCatching {
@@ -73,7 +74,7 @@ object Repository {
                 while (c.moveToNext()) {
                     val name = c.getString(1) ?: continue
                     val num = c.getString(2) ?: continue
-                    out += ContactEntry(c.getLong(0), name, num)
+                    out += ContactEntry(c.getLong(0), name, num, c.getInt(3) == 1)
                 }
             }
         }

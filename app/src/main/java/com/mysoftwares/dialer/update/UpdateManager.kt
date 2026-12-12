@@ -22,6 +22,8 @@ data class UpdateInfo(
     val sha256Url: String?,
 )
 
+class HttpStatusException(val code: Int) : Exception("HTTP $code")
+
 object Versions {
     /** Semver-ish compare: "v1.10.0" > "1.9.3". Pre-release suffixes ("-rc1") are ignored. */
     fun compare(a: String, b: String): Int {
@@ -47,7 +49,12 @@ class UpdateManager(
     private val currentVersion: String = BuildConfig.VERSION_NAME,
 ) {
     suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
-        val body = httpGet("https://api.github.com/repos/$repo/releases/latest")
+        val body = try {
+            httpGet("https://api.github.com/repos/$repo/releases/latest")
+        } catch (e: HttpStatusException) {
+            // 404 = the repo has no published release yet (or it is private): nothing to update to.
+            if (e.code == 404) return@withContext null else throw e
+        }
         parseRelease(body, currentVersion)
     }
 
@@ -110,7 +117,7 @@ class UpdateManager(
             readTimeout = 30_000
             setRequestProperty("User-Agent", "Dialer-Updater")
             setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream")
-            if (responseCode !in 200..299) error("HTTP $responseCode")
+            if (responseCode !in 200..299) throw HttpStatusException(responseCode)
         }
 
     private fun httpGet(url: String): String = open(url).inputStream.bufferedReader().use { it.readText() }

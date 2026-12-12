@@ -8,8 +8,10 @@ import android.telecom.CallAudioState
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -19,9 +21,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,8 +48,10 @@ class InCallActivity : ComponentActivity() {
     }
 }
 
-private val Green = Color(0xFF1B8A4B)
-private val Red = Color(0xFFD32F2F)
+private val EndRed = Color(0xFFFF3B30)
+private val AcceptGreen = Color(0xFF30D158)
+private val ButtonGrey = Color(0xFF333333)
+private val Dim = Color(0xFF9A9A9F)
 
 @Suppress("DEPRECATION")
 @Composable
@@ -74,6 +81,11 @@ private fun InCallScreen(onFinish: () -> Unit) {
         else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
     val prefs = remember { ctx.getSharedPreferences("recording", 0) }
+    fun openMain(tab: Int) = ctx.startActivity(
+        Intent(ctx, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_TAB, tab)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
 
     val ringing = current.state == Call.STATE_RINGING
     val status = when (current.state) {
@@ -83,72 +95,83 @@ private fun InCallScreen(onFinish: () -> Unit) {
         Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED -> "Call ended"
         else -> if (current.connectTimeMs > 0) formatElapsed((now - current.connectTimeMs) / 1000) else "Connected"
     }
+    val muted = audio?.isMuted == true
+    val speaker = audio?.route == CallAudioState.ROUTE_SPEAKER
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
         Column(
-            Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
+            Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(48.dp))
+            Spacer(Modifier.height(40.dp))
             Text(
                 current.name ?: DialUtils.format(current.number).ifBlank { "Unknown" },
-                fontSize = 32.sp, textAlign = TextAlign.Center,
+                fontSize = 44.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, maxLines = 2,
             )
-            if (current.name != null) Text(DialUtils.format(current.number), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (current.name != null && current.number.isNotBlank()) {
+                Text(DialUtils.format(current.number), color = Dim, fontSize = 16.sp)
+            }
             Spacer(Modifier.height(8.dp))
-            Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 18.sp)
+            Text(status, color = Dim, fontSize = 24.sp, fontWeight = FontWeight.Light)
+
             current.heldLabel?.let { held ->
-                Spacer(Modifier.height(24.dp))
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("On hold: $held", Modifier.weight(1f))
-                        TextButton(onClick = { CallManager.swap() }) { Text("Swap") }
-                    }
+                Spacer(Modifier.height(20.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(CircleShape).background(ButtonGrey).padding(start = 20.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("On hold: $held", Modifier.weight(1f), maxLines = 1)
+                    TextButton(onClick = { CallManager.swap() }) { Text("Swap") }
                 }
             }
             Spacer(Modifier.weight(1f))
 
-            if (showKeypad && !ringing) {
-                DtmfPad()
-                Spacer(Modifier.height(16.dp))
+            when {
+                ringing -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    CircleAction(Icons.Filled.CallEnd, "Decline", EndRed, 88.dp) { CallManager.hangUp() }
+                    CircleAction(Icons.Filled.Call, "Accept", AcceptGreen, 88.dp) { CallManager.answer() }
+                }
+
+                showKeypad -> {
+                    DtmfPad()
+                    TextButton(onClick = { showKeypad = false }) { Text("hide", fontSize = 18.sp) }
+                }
+
+                else -> {
+                    ButtonRow {
+                        CallButton(if (muted) Icons.Filled.MicOff else Icons.Filled.Mic, "mute", muted) { CallManager.setMuted(!muted) }
+                        CallButton(Icons.Filled.Dialpad, "keypad", false) { showKeypad = true }
+                        CallButton(Icons.AutoMirrored.Filled.VolumeUp, "speaker", speaker) { CallManager.setSpeaker(!speaker) }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    ButtonRow {
+                        CallButton(Icons.Filled.Pause, "hold", current.state == Call.STATE_HOLDING) { CallManager.toggleHold() }
+                        CallButton(Icons.Filled.PersonAdd, "add call", false) { openMain(MainActivity.TAB_KEYPAD) }
+                        CallButton(Icons.Filled.CallMerge, "merge", false, enabled = current.canMerge) { CallManager.merge() }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        Spacer(Modifier.weight(0.5f))
+                        Cell {
+                            CallButton(Icons.Filled.FiberManualRecord, if (recording) "stop" else "record", recording) {
+                                when {
+                                    recording -> CallRecorder.stop()
+                                    prefs.getBoolean("consent", false) -> beginRecording()
+                                    else -> askConsent = true
+                                }
+                            }
+                        }
+                        Cell { CallButton(Icons.Filled.People, "contacts", false) { openMain(MainActivity.TAB_CONTACTS) } }
+                        Spacer(Modifier.weight(0.5f))
+                    }
+                }
             }
 
-            if (ringing) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    RoundButton(Icons.Filled.CallEnd, "Decline", Red) { CallManager.hangUp() }
-                    RoundButton(Icons.Filled.Call, "Answer", Green) { CallManager.answer() }
-                }
-            } else {
-                val muted = audio?.isMuted == true
-                val speaker = audio?.route == CallAudioState.ROUTE_SPEAKER
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ToggleButton(if (muted) Icons.Filled.MicOff else Icons.Filled.Mic, "Mute", muted) {
-                        CallManager.setMuted(!muted)
-                    }
-                    ToggleButton(Icons.Filled.Dialpad, "Keypad", showKeypad) { showKeypad = !showKeypad }
-                    ToggleButton(Icons.AutoMirrored.Filled.VolumeUp, "Speaker", speaker) { CallManager.setSpeaker(!speaker) }
-                    ToggleButton(Icons.Filled.FiberManualRecord, if (recording) "Stop" else "Record", recording) {
-                        when {
-                            recording -> CallRecorder.stop()
-                            prefs.getBoolean("consent", false) -> beginRecording()
-                            else -> askConsent = true
-                        }
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ToggleButton(Icons.Filled.PersonAdd, "Add call", false) {
-                        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                    ToggleButton(Icons.Filled.Pause, "Hold", current.state == Call.STATE_HOLDING) { CallManager.toggleHold() }
-                    ToggleButton(Icons.Filled.CallMerge, "Merge", false, enabled = current.canMerge) { CallManager.merge() }
-                    // Keeps the four-column grid aligned.
-                    Spacer(Modifier.size(60.dp))
-                }
-                Spacer(Modifier.height(32.dp))
-                RoundButton(Icons.Filled.CallEnd, "Hang up", Red) { CallManager.hangUp() }
+            if (!ringing) {
+                Spacer(Modifier.height(28.dp))
+                CircleAction(Icons.Filled.CallEnd, "End call", EndRed, 80.dp) { CallManager.hangUp() }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
 
@@ -176,50 +199,69 @@ private fun InCallScreen(onFinish: () -> Unit) {
 }
 
 @Composable
-private fun RoundButton(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledIconButton(
-            onClick = onClick,
-            modifier = Modifier.size(72.dp),
-            shape = CircleShape,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = Color.White),
-        ) { Icon(icon, label, Modifier.size(32.dp)) }
-        Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 12.sp)
+private fun RowScope.Cell(content: @Composable () -> Unit) {
+    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
+private fun ButtonRow(content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        // Each button gets an equal-width cell so rows stay aligned.
+        content()
+    }
+}
+
+/** Large grey circle with a lowercase caption; turns white when active. */
+@Composable
+private fun RowScope.CallButton(icon: ImageVector, label: String, active: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    Cell {
+        Column(Modifier.alpha(if (enabled) 1f else 0.35f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(76.dp).clip(CircleShape)
+                    .background(if (active) Color.White else ButtonGrey)
+                    .clickable(enabled = enabled, onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, label, tint = if (active) Color.Black else Color.White, modifier = Modifier.size(34.dp)) }
+            Spacer(Modifier.height(6.dp))
+            Text(label, fontSize = 17.sp)
+        }
     }
 }
 
 @Composable
-private fun ToggleButton(icon: ImageVector, label: String, active: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+private fun CircleAction(icon: ImageVector, label: String, color: Color, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledTonalIconToggleButton(checked = active, onCheckedChange = { onClick() }, enabled = enabled, modifier = Modifier.size(60.dp)) {
-            Icon(icon, label)
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 12.sp)
+        Box(
+            Modifier.size(size).clip(CircleShape).background(color).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(size * 0.45f)) }
+        Spacer(Modifier.height(6.dp))
+        Text(label, fontSize = 18.sp)
     }
 }
 
 @Composable
 private fun DtmfPad() {
-    val rows = listOf("123", "456", "789", "*0#")
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        listOf("123", "456", "789", "*0#").forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 row.forEach { ch ->
-                    FilledTonalButton(onClick = { CallManager.sendDtmf(ch) }, modifier = Modifier.size(64.dp), shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp)) { Text(ch.toString(), fontSize = 22.sp) }
+                    Box(
+                        Modifier.padding(vertical = 6.dp).size(68.dp).clip(CircleShape).background(ButtonGrey)
+                            .clickable { CallManager.sendDtmf(ch) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(ch.toString(), fontSize = 26.sp) }
                 }
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
+/** m:ss, or h:mm:ss for long calls (e.g. 0:11). */
 private fun formatElapsed(totalSec: Long): String {
     val s = totalSec.coerceAtLeast(0)
     val h = s / 3600
     val m = (s % 3600) / 60
     val sec = s % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }

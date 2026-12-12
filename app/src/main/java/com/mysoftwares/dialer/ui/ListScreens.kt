@@ -92,3 +92,21 @@ private fun EmptyState(modifier: Modifier, text: String) {
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+@Composable
+fun FavouritesScreen(modifier: Modifier, contacts: List<ContactEntry>, onCall: (String) -> Unit) {
+    val favourites = remember(contacts) { contacts.filter { it.starred } }
+    if (favourites.isEmpty()) {
+        EmptyState(modifier, "No favourites yet. Star a contact in your contacts to see it here.")
+        return
+    }
+    LazyColumn(modifier.fillMaxSize()) {
+        items(favourites, key = { it.id }) { c ->
+            ListItem(
+                modifier = Modifier.clickable { onCall(c.number) },
+                headlineContent = { Text(c.name) },
+                supportingContent = { Text(c.number) },
+            )
+        }
+    }
+}

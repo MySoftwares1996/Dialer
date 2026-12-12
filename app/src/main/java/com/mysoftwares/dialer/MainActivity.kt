@@ -15,7 +15,8 @@ import com.mysoftwares.dialer.ui.DialerTheme
 
 class MainActivity : ComponentActivity() {
     private var dialNumber by mutableStateOf("")
-    private var requestedTab by mutableIntStateOf(TAB_KEYPAD)
+    private var tabNonce by mutableIntStateOf(0)
+    private var requestedTab by mutableIntStateOf(TAB_RECENTS)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
                     dialNumber = dialNumber,
                     onDialNumberChange = { dialNumber = it },
                     requestedTab = requestedTab,
+                    tabNonce = tabNonce,
                 )
             }
         }
@@ -45,14 +47,16 @@ class MainActivity : ComponentActivity() {
             dialNumber = Uri.decode(it)
             requestedTab = TAB_KEYPAD
         }
-        if (intent.hasExtra(EXTRA_TAB)) requestedTab = intent.getIntExtra(EXTRA_TAB, TAB_KEYPAD)
+        if (intent.hasExtra(EXTRA_TAB)) requestedTab = intent.getIntExtra(EXTRA_TAB, TAB_RECENTS)
+        tabNonce++ // re-apply even if the requested tab is unchanged
     }
 
     companion object {
         const val EXTRA_TAB = "tab"
-        const val TAB_KEYPAD = 0
+        const val TAB_FAVOURITES = 0
         const val TAB_RECENTS = 1
         const val TAB_CONTACTS = 2
-        const val TAB_SETTINGS = 3
+        const val TAB_KEYPAD = 3
+        const val TAB_SETTINGS = 4 // opened from the header gear, not the bottom bar
     }
 }
