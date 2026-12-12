@@ -43,7 +43,7 @@ function Main({dial, tab}: LaunchProps) {
   const t = useTheme();
   const {ui} = useCallState();
   const [current, setCurrent] = useState(dial ? TAB.KEYPAD : tab != null && tab >= 0 ? tab : TAB.RECENTS);
-  const [dialNumber, setDialNumber] = useState(dial);
+  const [dialReq, setDialReq] = useState(dial ? {number: dial, seq: 1} : undefined);
 
   useEffect(() => {
     loadPrefs();
@@ -51,7 +51,8 @@ function Main({dial, tab}: LaunchProps) {
     const off = onNative<{dial: string | null; tab: number}>('newIntent', v => {
       if (!v) return;
       if (v.dial) {
-        setDialNumber(v.dial);
+        const n = v.dial;
+        setDialReq(r => ({number: n, seq: (r?.seq ?? 0) + 1}));
         setCurrent(TAB.KEYPAD);
       } else if (v.tab >= 0) setCurrent(v.tab);
     });
@@ -74,7 +75,7 @@ function Main({dial, tab}: LaunchProps) {
       case TAB.CONTACTS:
         return <ContactsScreen />;
       case TAB.KEYPAD:
-        return <KeypadScreen initial={dialNumber} />;
+        return <KeypadScreen request={dialReq} />;
       case TAB.SETTINGS:
         return <SettingsScreen onOpenBlocked={() => setCurrent(TAB.BLOCKED)} />;
       case TAB.BLOCKED:

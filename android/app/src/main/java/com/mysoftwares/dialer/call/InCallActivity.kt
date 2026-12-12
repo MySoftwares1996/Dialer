@@ -33,6 +33,7 @@ class InCallActivity : ReactActivity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         super.onCreate(null) // never restore React state: the call screen always renders live state
+        open = java.lang.ref.WeakReference(this)
         handleAnswer(intent)
         if (AppPrefs.keepScreenOn(this)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         lifecycleScope.launch { CallManager.ui.collect { updateProximity(); maybeSpeak(it) } }
@@ -95,8 +96,17 @@ class InCallActivity : ReactActivity() {
         releaseProximity()
         tts?.shutdown()
         tts = null
+        if (open?.get() === this) open = null
         super.onDestroy()
     }
 
-    companion object { const val EXTRA_ANSWER = "answer" }
+    companion object {
+        const val EXTRA_ANSWER = "answer"
+        @Volatile private var open: java.lang.ref.WeakReference<InCallActivity>? = null
+
+        /** Close the call screen only (never whatever other activity happens to be in front). */
+        fun finishIfOpen() {
+            open?.get()?.let { a -> a.runOnUiThread { if (!a.isFinishing) a.finish() } }
+        }
+    }
 }

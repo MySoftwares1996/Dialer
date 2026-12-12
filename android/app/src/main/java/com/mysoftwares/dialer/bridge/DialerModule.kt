@@ -191,7 +191,7 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         ); true
     }
 
-    @ReactMethod fun closeInCall(promise: Promise) = sync(promise) { currentActivity?.finish(); true }
+    @ReactMethod fun closeInCall(promise: Promise) = sync(promise) { InCallActivity.finishIfOpen(); true }
 
     // ---------------------------------------------------------------- system helpers
 

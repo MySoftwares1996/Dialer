@@ -13,19 +13,20 @@ const KEYS: [string, string][] = [
   ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', ''],
 ];
 
-export function KeypadScreen({initial}: {initial?: string}) {
+export function KeypadScreen({request}: {request?: {number: string; seq: number}}) {
   const t = useTheme();
   const {contacts} = useData();
   const {call, voicemail} = useDial();
   const {get} = usePrefs();
   const {width, height} = useWindowDimensions();
   const landscape = width > height;
-  const [number, setNumber] = useState(initial ?? '');
+  const [number, setNumber] = useState(request?.number ?? '');
   const [speedAsk, setSpeedAsk] = useState<string | null>(null);
 
+  // Every dial request (e.g. the same tel: link opened twice) refills the number.
   useEffect(() => {
-    if (initial) setNumber(initial);
-  }, [initial]);
+    if (request) setNumber(request.number);
+  }, [request]);
 
   const suggestions = useMemo(() => {
     if (number.length < 2) return [];
