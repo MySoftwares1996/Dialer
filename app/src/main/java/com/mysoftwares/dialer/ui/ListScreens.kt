@@ -1,5 +1,7 @@
 package com.mysoftwares.dialer.ui
 
+import com.mysoftwares.dialer.R
+import androidx.compose.ui.res.stringResource
 import android.provider.CallLog
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
@@ -184,7 +186,7 @@ fun RecentsScreen(
                         Text("${history.size} call${if (history.size == 1) "" else "s"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (!DialUtils.isBlankNumber(rep.number)) {
-                        Button(onClick = { onCall(rep.number) }) { Text("Call") }
+                        Button(onClick = { onCall(rep.number) }) { Text(stringResource(R.string.call)) }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -227,7 +229,7 @@ fun ContactsScreen(
     Column(modifier.fillMaxSize()) {
         OutlinedTextField(
             value = query, onValueChange = { query = it }, singleLine = true,
-            leadingIcon = { Icon(Icons.Filled.Search, null) }, placeholder = { Text("Search contacts") },
+            leadingIcon = { Icon(Icons.Filled.Search, null) }, placeholder = { Text(stringResource(R.string.search_contacts)) },
             modifier = Modifier.fillMaxWidth().padding(12.dp),
         )
         when {

@@ -1,5 +1,7 @@
 package com.mysoftwares.dialer.ui
 
+import com.mysoftwares.dialer.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -13,6 +15,7 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.PhoneNumberUtils
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -81,13 +84,13 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-private data class NavItem(val label: String, val icon: ImageVector, val tab: Int)
+private data class NavItem(@StringRes val label: Int, val icon: ImageVector, val tab: Int)
 
 private val NAV = listOf(
-    NavItem("Favourites", Icons.Filled.StarBorder, MainActivity.TAB_FAVOURITES),
-    NavItem("Recents", Icons.Filled.AccessTime, MainActivity.TAB_RECENTS),
-    NavItem("Contacts", Icons.Filled.AccountCircle, MainActivity.TAB_CONTACTS),
-    NavItem("Keypad", Icons.Filled.Dialpad, MainActivity.TAB_KEYPAD),
+    NavItem(R.string.nav_favourites, Icons.Filled.StarBorder, MainActivity.TAB_FAVOURITES),
+    NavItem(R.string.nav_recents, Icons.Filled.AccessTime, MainActivity.TAB_RECENTS),
+    NavItem(R.string.nav_contacts, Icons.Filled.AccountCircle, MainActivity.TAB_CONTACTS),
+    NavItem(R.string.nav_keypad, Icons.Filled.Dialpad, MainActivity.TAB_KEYPAD),
 )
 
 @Composable
@@ -188,8 +191,7 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
         bottomBar = { FloatingNav(selected = tab, onSelect = { tab = it }) },
     ) { padding ->
         Column(Modifier.padding(padding)) {
-            val title = if (tab == MainActivity.TAB_SETTINGS) "Settings"
-            else NAV.first { it.tab == tab }.label
+            val title = stringResource(if (tab == MainActivity.TAB_SETTINGS) R.string.settings_title else NAV.first { it.tab == tab }.label)
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, fontSize = 30.sp, modifier = Modifier.weight(1f))
                 IconButton(onClick = { tab = MainActivity.TAB_SETTINGS }) { Icon(Icons.Filled.Settings, "Settings") }
@@ -223,7 +225,7 @@ private fun SimPickerDialog(sims: List<SimAccount>, onPick: (SimAccount, Boolean
     var always by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Call with") },
+        title = { Text(stringResource(R.string.call_with)) },
         text = {
             Column {
                 sims.forEachIndexed { i, sim ->
@@ -245,12 +247,12 @@ private fun SimPickerDialog(sims: List<SimAccount>, onPick: (SimAccount, Boolean
                 }
                 Row(Modifier.fillMaxWidth().clickable { always = !always }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = always, onCheckedChange = { always = it })
-                    Text("Always use this SIM")
+                    Text(stringResource(R.string.always_use_this_sim))
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -270,6 +272,7 @@ private fun FloatingNav(selected: Int, onSelect: (Int) -> Unit) {
         ) {
             NAV.forEach { item ->
                 val isSel = selected == item.tab
+                val itemLabel = stringResource(item.label)
                 Row(
                     Modifier.clip(RoundedCornerShape(24.dp))
                         .background(if (isSel) AppColors.Accent else Color.Transparent)
@@ -278,10 +281,10 @@ private fun FloatingNav(selected: Int, onSelect: (Int) -> Unit) {
                         .padding(horizontal = if (isSel) 16.dp else 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(item.icon, item.label, tint = if (isSel) AppColors.OnNavy else AppColors.NavyMuted, modifier = Modifier.size(26.dp))
+                    Icon(item.icon, itemLabel, tint = if (isSel) AppColors.OnNavy else AppColors.NavyMuted, modifier = Modifier.size(26.dp))
                     if (isSel) {
                         Spacer(Modifier.width(6.dp))
-                        Text(item.label, color = AppColors.OnNavy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+                        Text(itemLabel, color = AppColors.OnNavy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
                     }
                 }
             }

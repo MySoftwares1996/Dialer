@@ -1,5 +1,7 @@
 package com.mysoftwares.dialer.ui
 
+import com.mysoftwares.dialer.R
+import androidx.compose.ui.res.stringResource
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -56,14 +58,14 @@ fun SettingsScreen(modifier: Modifier, vm: UpdateViewModel = viewModel()) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Default phone app", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.default_phone_app), style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (isDefault) "Dialer is your default phone app."
                     else "Set Dialer as default to handle incoming and outgoing calls.",
                 )
                 if (!isDefault && roleManager.isRoleAvailable(RoleManager.ROLE_DIALER)) {
                     Button(onClick = { roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER)) }) {
-                        Text("Make default")
+                        Text(stringResource(R.string.make_default))
                     }
                 }
             }
@@ -72,7 +74,7 @@ fun SettingsScreen(modifier: Modifier, vm: UpdateViewModel = viewModel()) {
         if (sims.size >= 2) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Default SIM for calls", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.default_sim_for_calls), style = MaterialTheme.typography.titleMedium)
                     SimRow("Ask every time", defaultSim == null || sims.none { it.id == defaultSim }) {
                         defaultSim = null; AppPrefs.setDefaultSimId(ctx, null)
                     }
@@ -87,17 +89,17 @@ fun SettingsScreen(modifier: Modifier, vm: UpdateViewModel = viewModel()) {
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("App updates", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.app_updates), style = MaterialTheme.typography.titleMedium)
                 Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                 when (val s = state) {
                     UpdateState.Idle -> {
                         if (lastError != null) {
                             Text("Update failed: $lastError", color = MaterialTheme.colorScheme.error)
-                            Button(onClick = vm::check) { Text("Retry") }
-                        } else Text("Updates are delivered over the air from GitHub Releases.")
+                            Button(onClick = vm::check) { Text(stringResource(R.string.retry)) }
+                        } else Text(stringResource(R.string.updates_are_delivered_over_the_air_f))
                     }
                     UpdateState.Checking -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    UpdateState.UpToDate -> Text("You're on the latest version.")
+                    UpdateState.UpToDate -> Text(stringResource(R.string.you_re_on_the_latest_version))
                     is UpdateState.Available -> {
                         Text("Version ${s.info.version} is available", style = MaterialTheme.typography.titleSmall)
                         if (s.info.notes.isNotBlank()) Text(s.info.notes, style = MaterialTheme.typography.bodySmall)
@@ -108,20 +110,20 @@ fun SettingsScreen(modifier: Modifier, vm: UpdateViewModel = viewModel()) {
                                     Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
                                 )
                             } else vm.install(s.info)
-                        }) { Text("Download & install") }
+                        }) { Text(stringResource(R.string.download_install)) }
                     }
                     is UpdateState.Downloading -> {
                         Text("Downloading… ${(s.progress * 100).toInt()}%")
                         LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth())
                     }
-                    UpdateState.Installing -> Text("Installing… follow the system prompt.")
+                    UpdateState.Installing -> Text(stringResource(R.string.installing_follow_the_system_prompt))
                     is UpdateState.Error -> {
                         Text(s.message, color = MaterialTheme.colorScheme.error)
-                        Button(onClick = vm::retry) { Text("Retry") }
+                        Button(onClick = vm::retry) { Text(stringResource(R.string.retry)) }
                     }
                 }
                 val busy = state is UpdateState.Checking || state is UpdateState.Downloading || state == UpdateState.Installing
-                OutlinedButton(onClick = vm::check, enabled = !busy) { Text("Check for updates") }
+                OutlinedButton(onClick = vm::check, enabled = !busy) { Text(stringResource(R.string.check_for_updates)) }
 
                 SwitchRow("Check for updates automatically", autoUpdate) {
                     autoUpdate = it; AppPrefs.setAutoUpdate(ctx, it); UpdateScheduler.schedule(ctx)
@@ -134,7 +136,7 @@ fun SettingsScreen(modifier: Modifier, vm: UpdateViewModel = viewModel()) {
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Call recordings", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.call_recordings), style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Saved privately inside Dialer, so other apps can't read them.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -143,13 +145,13 @@ fun SettingsScreen(modifier: Modifier, vm: UpdateViewModel = viewModel()) {
                 val files = remember(recordingsVersion) {
                     RecordingService.dir(ctx).listFiles { f -> f.extension == "m4a" }?.sortedByDescending { it.lastModified() }.orEmpty()
                 }
-                if (files.isEmpty()) Text("No recordings yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (files.isEmpty()) Text(stringResource(R.string.no_recordings_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val fmt = remember { SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()) }
                 files.forEach { f ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(fmt.format(Date(f.lastModified())))
-                            Text("%.1f MB".format(f.length() / 1_048_576.0), style = MaterialTheme.typography.bodySmall,
+                            Text(stringResource(R.string.1f_mb).format(f.length() / 1_048_576.0), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { openRecording(ctx, f, share = false) }) { Icon(Icons.Filled.PlayArrow, "Play") }
@@ -164,10 +166,10 @@ fun SettingsScreen(modifier: Modifier, vm: UpdateViewModel = viewModel()) {
     deleteTarget?.let { f ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete recording?") },
-            text = { Text("This can't be undone.") },
-            confirmButton = { TextButton(onClick = { f.delete(); deleteTarget = null; recordingsVersion++ }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.delete_recording)) },
+            text = { Text(stringResource(R.string.this_can_t_be_undone)) },
+            confirmButton = { TextButton(onClick = { f.delete(); deleteTarget = null; recordingsVersion++ }) { Text(stringResource(R.string.delete)) } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

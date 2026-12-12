@@ -1,5 +1,7 @@
 package com.mysoftwares.dialer.ui
 
+import com.mysoftwares.dialer.R
+import androidx.compose.ui.res.stringResource
 import android.content.ContentUris
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -104,10 +106,10 @@ fun ContactDetailsSheet(contactId: Long, recents: List<CallEntry>, onCall: (Stri
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val first = d.phones.firstOrNull()?.value
                 FilledTonalButton(onClick = { first?.let(onCall) }, enabled = first != null, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Filled.Call, null); Spacer(Modifier.width(8.dp)); Text("Call")
+                    Icon(Icons.Filled.Call, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.call))
                 }
                 FilledTonalButton(onClick = { first?.let { sms(ctx, it) } }, enabled = first != null, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.AutoMirrored.Filled.Message, null); Spacer(Modifier.width(8.dp)); Text("Message")
+                    Icon(Icons.AutoMirrored.Filled.Message, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.message))
                 }
             }
 
@@ -124,7 +126,7 @@ fun ContactDetailsSheet(contactId: Long, recents: List<CallEntry>, onCall: (Stri
                     },
                 )
             }
-            if (d.phones.isEmpty()) Text("No phone numbers", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (d.phones.isEmpty()) Text(stringResource(R.string.no_phone_numbers), color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             if (d.emails.isNotEmpty()) {
                 Section("Email")
@@ -141,7 +143,7 @@ fun ContactDetailsSheet(contactId: Long, recents: List<CallEntry>, onCall: (Stri
             }
 
             Section("Recent calls")
-            if (history.isEmpty()) Text("No calls with this contact", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (history.isEmpty()) Text(stringResource(R.string.no_calls_with_this_contact), color = MaterialTheme.colorScheme.onSurfaceVariant)
             history.forEach { h ->
                 ListItem(
                     leadingContent = {
@@ -164,7 +166,7 @@ fun ContactDetailsSheet(contactId: Long, recents: List<CallEntry>, onCall: (Stri
                     Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, d.contactId))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
-            }) { Text("Open in Contacts app") }
+            }) { Text(stringResource(R.string.open_in_contacts_app)) }
             Spacer(Modifier.height(16.dp))
         }
     }

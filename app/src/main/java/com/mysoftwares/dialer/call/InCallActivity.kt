@@ -1,5 +1,7 @@
 package com.mysoftwares.dialer.call
 
+import com.mysoftwares.dialer.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Intent
 import android.os.Bundle
@@ -166,7 +168,7 @@ private fun InCallScreen(onFinish: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("On hold: $held", Modifier.weight(1f), maxLines = 1)
-                        TextButton(onClick = { CallManager.swap() }) { Text("Swap") }
+                        TextButton(onClick = { CallManager.swap() }) { Text(stringResource(R.string.swap)) }
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -179,7 +181,7 @@ private fun InCallScreen(onFinish: () -> Unit) {
 
                     showKeypad -> {
                         DtmfPad()
-                        TextButton(onClick = { showKeypad = false }) { Text("hide", fontSize = 18.sp) }
+                        TextButton(onClick = { showKeypad = false }) { Text(stringResource(R.string.hide), fontSize = 18.sp) }
                     }
 
                     else -> {
@@ -231,7 +233,7 @@ private fun InCallScreen(onFinish: () -> Unit) {
     if (showRoutes) {
         AlertDialog(
             onDismissRequest = { showRoutes = false },
-            title = { Text("Audio output") },
+            title = { Text(stringResource(R.string.audio_output)) },
             text = {
                 Column {
                     routes.forEach { opt ->
@@ -248,14 +250,14 @@ private fun InCallScreen(onFinish: () -> Unit) {
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { showRoutes = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showRoutes = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
     if (askConsent) {
         AlertDialog(
             onDismissRequest = { askConsent = false },
-            title = { Text("Record this call?") },
+            title = { Text(stringResource(R.string.record_this_call)) },
             text = {
                 Text(
                     "Laws on recording calls vary; many places require every party's consent, so tell the other person. " +
@@ -268,9 +270,9 @@ private fun InCallScreen(onFinish: () -> Unit) {
                     AppPrefs.setRecordingConsentGiven(ctx)
                     askConsent = false
                     beginRecording()
-                }) { Text("I understand, record") }
+                }) { Text(stringResource(R.string.i_understand_record)) }
             },
-            dismissButton = { TextButton(onClick = { askConsent = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { askConsent = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

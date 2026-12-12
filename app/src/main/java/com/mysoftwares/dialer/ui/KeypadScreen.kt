@@ -73,7 +73,7 @@ fun KeypadScreen(
             FilledIconButton(
                 onClick = { onCall(number) }, enabled = number.isNotEmpty(),
                 modifier = Modifier.size(72.dp), shape = CircleShape,
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1B8A4B), contentColor = Color.White),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = AppColors.Green, contentColor = Color.White),
             ) { Icon(Icons.Filled.Call, "Call", Modifier.size(32.dp)) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 if (number.isNotEmpty()) {
