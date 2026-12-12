@@ -133,30 +133,35 @@ fun DialerRoot(dialNumber: String, onDialNumberChange: (String) -> Unit, request
     }
 }
 
-/** Rounded "pill" bar; the selected item gets its own highlighted pill. */
+/** Compact bar: the selected item gets a small highlighted pill around its icon only. */
 @Composable
 private fun FloatingNav(selected: Int, onSelect: (Int) -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
     Surface(
-        modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(40.dp),
+        modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
         tonalElevation = 3.dp,
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
     ) {
-        Row(Modifier.padding(6.dp)) {
+        Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
             NAV.forEach { item ->
                 val isSel = selected == item.tab
                 val tint = if (isSel) primary else MaterialTheme.colorScheme.onSurface
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(32.dp))
-                        .background(if (isSel) primary.copy(alpha = 0.18f) else Color.Transparent)
+                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
                         .clickable { onSelect(item.tab) }
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(item.icon, item.label, tint = tint, modifier = Modifier.size(28.dp))
-                    Text(item.label, color = tint, fontSize = 12.sp, maxLines = 1)
+                    Box(
+                        Modifier.clip(RoundedCornerShape(16.dp))
+                            .background(if (isSel) primary.copy(alpha = 0.18f) else Color.Transparent)
+                            .padding(horizontal = 18.dp, vertical = 3.dp),
+                    ) {
+                        Icon(item.icon, item.label, tint = tint, modifier = Modifier.size(22.dp))
+                    }
+                    Text(item.label, color = tint, fontSize = 11.sp, maxLines = 1)
                 }
             }
         }
