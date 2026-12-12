@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Message
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -262,7 +262,7 @@ fun RecentsScreen(
                         SheetAction(Icons.Filled.PersonAdd, stringResource(R.string.add_to_contacts)) { NumberTools.addToContacts(ctx, rep.number) }
                     }
                     if (hasNumber) {
-                        SheetAction(Icons.Filled.Message, stringResource(R.string.send_message)) { NumberTools.sendMessage(ctx, rep.number) }
+                        SheetAction(Icons.AutoMirrored.Filled.Message, stringResource(R.string.send_message)) { NumberTools.sendMessage(ctx, rep.number) }
                         SheetAction(Icons.Filled.Block, stringResource(R.string.block_number)) {
                             needsDefault {
                                 val ok = BlockedNumbers.block(ctx, rep.number)
@@ -331,7 +331,7 @@ private fun CallRow(g: CallGroup, who: Who, onOpen: () -> Unit, onCall: (String)
                 Modifier.fillMaxSize().background(if (toCall) AppColors.Green else MaterialTheme.colorScheme.primary).padding(horizontal = 24.dp),
                 contentAlignment = if (toCall) Alignment.CenterStart else Alignment.CenterEnd,
             ) {
-                Icon(if (toCall) Icons.Filled.Call else Icons.Filled.Message, null, tint = Color.White)
+                Icon(if (toCall) Icons.Filled.Call else Icons.AutoMirrored.Filled.Message, null, tint = Color.White)
             }
         },
     ) {

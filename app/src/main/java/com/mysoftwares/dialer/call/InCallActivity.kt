@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -218,7 +219,7 @@ private fun InCallScreen(onFinish: () -> Unit) {
                     ringing -> {
                         if (current.number.isNotBlank()) {
                             TextButton(onClick = { showReplies = true }) {
-                                Icon(Icons.Filled.Message, null, Modifier.size(20.dp))
+                                Icon(Icons.AutoMirrored.Filled.Message, null, Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.decline_with_message), fontSize = 17.sp)
                             }
@@ -418,7 +419,7 @@ private fun EndedScreen(info: EndedCall, onClose: () -> Unit) {
                     CircleAction(Icons.Filled.Call, stringResource(R.string.call_back), AppColors.AcceptGreen, 64.dp) {
                         placeCall(ctx, info.number, info.account)
                     }
-                    CircleAction(Icons.Filled.Message, stringResource(R.string.message), AppColors.ButtonGrey, 64.dp) {
+                    CircleAction(Icons.AutoMirrored.Filled.Message, stringResource(R.string.message), AppColors.ButtonGrey, 64.dp) {
                         NumberTools.sendMessage(ctx, info.number); onClose()
                     }
                     if (info.name == null) {
