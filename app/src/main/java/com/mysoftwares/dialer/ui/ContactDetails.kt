@@ -45,17 +45,19 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val photoCache = android.util.LruCache<String, ImageBitmap>(64)
+
 /** Round contact photo, or the name's first letter when there is none. */
 @Composable
 fun Avatar(name: String, photoUri: String?, size: Dp) {
     val ctx = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(null, photoUri) {
         value = photoUri?.let { uri ->
-            withContext(Dispatchers.IO) {
+            photoCache.get(uri) ?: withContext(Dispatchers.IO) {
                 runCatching {
                     ctx.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
                 }.getOrNull()
-            }
+            }?.also { photoCache.put(uri, it) }
         }
     }
     Box(
@@ -81,19 +83,20 @@ fun ContactDetailsSheet(contactId: Long, recents: List<CallEntry>, onCall: (Stri
             Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@ModalBottomSheet
         }
-        val keys = remember(d) { d.phones.map { DialUtils.digitsOnly(it.value).takeLast(10) }.toSet() }
-        val history = remember(recents, keys) { recents.filter { DialUtils.digitsOnly(it.number).takeLast(10) in keys }.take(15) }
+        val history = remember(recents, d) {
+            recents.filter { r -> d.phones.any { DialUtils.sameNumber(it.value, r.number) } }.take(15)
+        }
         val fmt = remember { SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()) }
 
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Avatar(d.name, null, 88.dp)
+            Avatar(d.name, d.photoUri, 88.dp)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(d.name, fontSize = 26.sp, textAlign = TextAlign.Center)
-                if (d.starred) Icon(Icons.Filled.Star, "Favourite", tint = Color(0xFFFFC107), modifier = Modifier.padding(start = 6.dp).size(20.dp))
+                if (d.starred) Icon(Icons.Filled.Star, "Favourite", tint = AppColors.Star, modifier = Modifier.padding(start = 6.dp).size(20.dp))
             }
             d.company?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
@@ -145,7 +148,7 @@ fun ContactDetailsSheet(contactId: Long, recents: List<CallEntry>, onCall: (Stri
                         when (h.type) {
                             CallLog.Calls.OUTGOING_TYPE -> Icon(Icons.AutoMirrored.Filled.CallMade, "Outgoing")
                             CallLog.Calls.INCOMING_TYPE -> Icon(Icons.AutoMirrored.Filled.CallReceived, "Incoming")
-                            else -> Icon(Icons.AutoMirrored.Filled.CallMissed, "Missed", tint = Color(0xFFD32F2F))
+                            else -> Icon(Icons.AutoMirrored.Filled.CallMissed, "Missed", tint = AppColors.Missed)
                         }
                     },
                     headlineContent = { Text(fmt.format(Date(h.date))) },

@@ -52,7 +52,16 @@ object CallNotifier {
         if (ringing) {
             b.setFullScreenIntent(open, true)
             b.addAction(0, "Decline", action(ctx, ACTION_HANGUP, 1))
-            b.addAction(0, "Answer", action(ctx, ACTION_ANSWER, 2))
+            b.addAction(
+                0, "Answer",
+                PendingIntent.getActivity(
+                    ctx, 2,
+                    Intent(ctx, InCallActivity::class.java)
+                        .putExtra(InCallActivity.EXTRA_ANSWER, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
         } else {
             b.addAction(0, "Hang up", action(ctx, ACTION_HANGUP, 1))
         }

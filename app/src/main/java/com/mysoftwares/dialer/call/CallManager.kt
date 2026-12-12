@@ -24,6 +24,7 @@ data class CallUi(
     val callCount: Int,
     val canMerge: Boolean,
     val isConference: Boolean,
+    val canHold: Boolean,
     /** Label of another call that is on hold (second line), if any. */
     val heldLabel: String?,
 )
@@ -56,7 +57,7 @@ object CallManager {
         call.registerCallback(callback)
         val number = numberOf(call)
         scope.launch {
-            Repository.lookupName(ctx.applicationContext, number)?.let { names[call] = it; refresh() }
+            Repository.lookupName(ctx.applicationContext, number)?.let { if (call in calls) { names[call] = it; refresh() } }
         }
         refresh()
     }
@@ -102,6 +103,7 @@ object CallManager {
                 canMerge = it.conferenceableCalls.isNotEmpty() ||
                     it.details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true,
                 isConference = it.children.isNotEmpty(),
+                canHold = it.state == Call.STATE_HOLDING || it.details?.can(Call.Details.CAPABILITY_HOLD) == true,
                 heldLabel = others.firstOrNull()?.let(::labelOf),
             )
         }
@@ -137,9 +139,7 @@ object CallManager {
 
     fun setMuted(muted: Boolean) { service?.setMuted(muted) }
 
-    fun setSpeaker(on: Boolean) {
-        service?.setAudioRoute(if (on) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE)
-    }
+    fun setRoute(route: Int) { service?.setAudioRoute(route) }
 
     fun sendDtmf(digit: Char) {
         val c = primary() ?: return

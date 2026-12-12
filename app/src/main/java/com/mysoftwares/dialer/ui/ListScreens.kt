@@ -1,19 +1,13 @@
 package com.mysoftwares.dialer.ui
 
 import android.provider.CallLog
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.CallMissed
@@ -24,25 +18,49 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mysoftwares.dialer.DialUtils
 import com.mysoftwares.dialer.data.CallEntry
 import com.mysoftwares.dialer.data.ContactEntry
+import com.mysoftwares.dialer.data.ContactIndex
 import com.mysoftwares.dialer.data.ContactPerson
+import com.mysoftwares.dialer.data.groupCalls
+import com.mysoftwares.dialer.data.sameCaller
 import com.mysoftwares.dialer.data.toPeople
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** A missing-permission explanation with a one-tap action (grant, or open settings if blocked). */
+class PermissionPrompt(val title: String, val body: String, val button: String, val onClick: () -> Unit)
+
+@Composable
+fun PermissionCard(p: PermissionPrompt) {
+    Card(Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(p.title, style = MaterialTheme.typography.titleMedium)
+            Text(p.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = p.onClick) { Text(p.button) }
+        }
+    }
+}
 
 /** Dark capsule with a bright pill on the selected option (matches the bottom bar). */
 @Composable
 private fun PillTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-        Surface(shape = RoundedCornerShape(28.dp), color = Color(0xFF14172F), shadowElevation = 4.dp) {
+        Surface(shape = RoundedCornerShape(28.dp), color = AppColors.Navy, shadowElevation = 4.dp) {
             Row(Modifier.padding(5.dp)) {
                 options.forEachIndexed { i, label ->
                     val sel = i == selected
                     Box(
                         Modifier.clip(RoundedCornerShape(24.dp))
-                            .background(if (sel) Color(0xFF5AC8FA) else Color.Transparent)
+                            .background(if (sel) AppColors.Accent else Color.Transparent)
                             .clickable { onSelect(i) }
                             .padding(horizontal = 28.dp, vertical = 9.dp),
                         contentAlignment = Alignment.Center,
@@ -50,7 +68,7 @@ private fun PillTabs(options: List<String>, selected: Int, onSelect: (Int) -> Un
                         Text(
                             label, fontSize = 15.sp,
                             fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (sel) Color(0xFF0B1030) else Color(0xFFAEB3D6),
+                            color = if (sel) AppColors.OnNavy else AppColors.NavyMuted,
                         )
                     }
                 }
@@ -58,8 +76,6 @@ private fun PillTabs(options: List<String>, selected: Int, onSelect: (Int) -> Un
         }
     }
 }
-
-private fun numberKey(n: String) = DialUtils.digitsOnly(n).takeLast(10)
 
 private fun isMissed(type: Int) = type == CallLog.Calls.MISSED_TYPE || type == CallLog.Calls.REJECTED_TYPE
 
@@ -80,58 +96,71 @@ private fun formatDuration(sec: Long): String = when {
     else -> "%dh %02dm".format(sec / 3600, (sec % 3600) / 60)
 }
 
-private class CallGroup(val latest: CallEntry, val count: Int)
-
-/** Collapses consecutive calls with the same number ("Deepika (3)"). */
-private fun group(list: List<CallEntry>): List<CallGroup> {
-    val out = ArrayList<CallGroup>()
-    var i = 0
-    while (i < list.size) {
-        val k = numberKey(list[i].number)
-        var j = i + 1
-        while (j < list.size && numberKey(list[j].number) == k) j++
-        out += CallGroup(list[i], j - i)
-        i = j
+@Composable
+private fun TypeIcon(type: Int, size: Dp = 24.dp) {
+    val m = Modifier.size(size)
+    when (type) {
+        CallLog.Calls.OUTGOING_TYPE -> Icon(Icons.AutoMirrored.Filled.CallMade, "Outgoing", m)
+        CallLog.Calls.INCOMING_TYPE -> Icon(Icons.AutoMirrored.Filled.CallReceived, "Incoming", m)
+        else -> Icon(Icons.AutoMirrored.Filled.CallMissed, "Missed", m, tint = AppColors.Missed)
     }
-    return out
 }
 
-@Composable
-private fun TypeIcon(type: Int) = when (type) {
-    CallLog.Calls.OUTGOING_TYPE -> Icon(Icons.AutoMirrored.Filled.CallMade, "Outgoing")
-    CallLog.Calls.INCOMING_TYPE -> Icon(Icons.AutoMirrored.Filled.CallReceived, "Incoming")
-    else -> Icon(Icons.AutoMirrored.Filled.CallMissed, "Missed", tint = Color(0xFFD32F2F))
+private class Who(val title: String, val name: String?, val photo: String?)
+
+private fun resolve(c: CallEntry, index: ContactIndex): Who {
+    val contact = if (DialUtils.isBlankNumber(c.number)) null else index.find(c.number)
+    val name = c.name ?: contact?.name
+    val title = name ?: if (DialUtils.isBlankNumber(c.number)) "Private number" else DialUtils.format(c.number)
+    return Who(title, name, contact?.photoUri)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RecentsScreen(modifier: Modifier, recents: List<CallEntry>, onCall: (String) -> Unit) {
+fun RecentsScreen(
+    modifier: Modifier,
+    recents: List<CallEntry>,
+    contacts: List<ContactEntry>,
+    prompt: PermissionPrompt?,
+    onCall: (String) -> Unit,
+) {
     var missedOnly by remember { mutableStateOf(false) }
-    var selectedKey by remember { mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf<CallEntry?>(null) }
+    val index = remember(contacts) { ContactIndex(contacts) }
     val groups = remember(recents, missedOnly) {
-        group(if (missedOnly) recents.filter { isMissed(it.type) } else recents)
+        groupCalls(if (missedOnly) recents.filter { isMissed(it.type) } else recents)
     }
 
     Column(modifier.fillMaxSize()) {
         PillTabs(listOf("All", "Missed"), selected = if (missedOnly) 1 else 0) { missedOnly = it == 1 }
-        if (groups.isEmpty()) {
-            EmptyState(Modifier, if (missedOnly) "No missed calls" else "No recent calls (or call-log permission not granted)")
-        } else {
-            LazyColumn(Modifier.fillMaxSize()) {
+        when {
+            prompt != null -> PermissionCard(prompt)
+            groups.isEmpty() -> EmptyState(Modifier, if (missedOnly) "No missed calls" else "No recent calls")
+            else -> LazyColumn(Modifier.fillMaxSize()) {
                 items(groups, key = { it.latest.id }) { g ->
                     val c = g.latest
+                    val who = resolve(c, index)
                     val missed = isMissed(c.type)
-                    val title = (c.name ?: DialUtils.format(c.number).ifBlank { "Unknown" }) +
-                        if (g.count > 1) " (${g.count})" else ""
                     ListItem(
-                        modifier = Modifier.clickable { selectedKey = numberKey(c.number) },
-                        leadingContent = { TypeIcon(c.type) },
-                        headlineContent = { Text(title, color = if (missed) Color(0xFFD32F2F) else Color.Unspecified) },
+                        modifier = Modifier.clickable { selected = c },
+                        leadingContent = { Avatar(who.name ?: "?", who.photo, 44.dp) },
+                        headlineContent = {
+                            Text(
+                                who.title + if (g.count > 1) " (${g.count})" else "",
+                                color = if (missed) AppColors.Missed else Color.Unspecified,
+                            )
+                        },
                         supportingContent = {
-                            Text(DateUtils.getRelativeTimeSpanString(c.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TypeIcon(c.type, 14.dp)
+                                Spacer(Modifier.width(4.dp))
+                                Text(DateUtils.getRelativeTimeSpanString(c.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
+                            }
                         },
                         trailingContent = {
-                            IconButton(onClick = { onCall(c.number) }) { Icon(Icons.Filled.Call, "Call") }
+                            if (!DialUtils.isBlankNumber(c.number)) {
+                                IconButton(onClick = { onCall(c.number) }) { Icon(Icons.Filled.Call, "Call") }
+                            }
                         },
                     )
                 }
@@ -139,18 +168,24 @@ fun RecentsScreen(modifier: Modifier, recents: List<CallEntry>, onCall: (String)
         }
     }
 
-    selectedKey?.let { key ->
-        val history = remember(recents, key) { recents.filter { numberKey(it.number) == key } }
-        val first = history.firstOrNull()
-        ModalBottomSheet(onDismissRequest = { selectedKey = null }) {
+    selected?.let { rep ->
+        val history = remember(recents, rep) { recents.filter { sameCaller(it, rep) } }
+        val who = remember(rep, index) { resolve(rep, index) }
+        ModalBottomSheet(onDismissRequest = { selected = null }) {
             Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(who.name ?: "?", who.photo, 48.dp)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(first?.name ?: DialUtils.format(first?.number.orEmpty()).ifBlank { "Unknown" }, style = MaterialTheme.typography.titleLarge)
-                        if (first?.name != null) Text(DialUtils.format(first.number), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(who.title, style = MaterialTheme.typography.titleLarge)
+                        if (who.name != null && !DialUtils.isBlankNumber(rep.number)) {
+                            Text(DialUtils.format(rep.number), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Text("${history.size} call${if (history.size == 1) "" else "s"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Button(onClick = { first?.let { onCall(it.number) } }) { Text("Call") }
+                    if (!DialUtils.isBlankNumber(rep.number)) {
+                        Button(onClick = { onCall(rep.number) }) { Text("Call") }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 val fmt = remember { SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()) }
@@ -158,7 +193,7 @@ fun RecentsScreen(modifier: Modifier, recents: List<CallEntry>, onCall: (String)
                     items(history, key = { it.id }) { h ->
                         ListItem(
                             leadingContent = { TypeIcon(h.type) },
-                            headlineContent = { Text(typeLabel(h.type), color = if (isMissed(h.type)) Color(0xFFD32F2F) else Color.Unspecified) },
+                            headlineContent = { Text(typeLabel(h.type), color = if (isMissed(h.type)) AppColors.Missed else Color.Unspecified) },
                             supportingContent = { Text(fmt.format(Date(h.date))) },
                             trailingContent = { Text(formatDuration(h.durationSec), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                         )
@@ -171,7 +206,13 @@ fun RecentsScreen(modifier: Modifier, recents: List<CallEntry>, onCall: (String)
 }
 
 @Composable
-fun ContactsScreen(modifier: Modifier, contacts: List<ContactEntry>, recents: List<CallEntry>, onCall: (String) -> Unit) {
+fun ContactsScreen(
+    modifier: Modifier,
+    contacts: List<ContactEntry>,
+    recents: List<CallEntry>,
+    prompt: PermissionPrompt?,
+    onCall: (String) -> Unit,
+) {
     var query by remember { mutableStateOf("") }
     var openId by remember { mutableStateOf<Long?>(null) }
     val people = remember(contacts) { contacts.toPeople() }
@@ -189,23 +230,29 @@ fun ContactsScreen(modifier: Modifier, contacts: List<ContactEntry>, recents: Li
             leadingIcon = { Icon(Icons.Filled.Search, null) }, placeholder = { Text("Search contacts") },
             modifier = Modifier.fillMaxWidth().padding(12.dp),
         )
-        if (filtered.isEmpty()) {
-            EmptyState(Modifier, "No contacts (or contacts permission not granted)")
-        } else {
-            PeopleList(filtered, onOpen = { openId = it }, onCall = onCall)
+        when {
+            prompt != null -> PermissionCard(prompt)
+            filtered.isEmpty() -> EmptyState(Modifier, "No contacts found")
+            else -> PeopleList(filtered, onOpen = { openId = it }, onCall = onCall)
         }
     }
     openId?.let { ContactDetailsSheet(it, recents, onCall) { openId = null } }
 }
 
 @Composable
-fun FavouritesScreen(modifier: Modifier, contacts: List<ContactEntry>, recents: List<CallEntry>, onCall: (String) -> Unit) {
+fun FavouritesScreen(
+    modifier: Modifier,
+    contacts: List<ContactEntry>,
+    recents: List<CallEntry>,
+    prompt: PermissionPrompt?,
+    onCall: (String) -> Unit,
+) {
     var openId by remember { mutableStateOf<Long?>(null) }
     val favourites = remember(contacts) { contacts.toPeople().filter { it.starred } }
-    if (favourites.isEmpty()) {
-        EmptyState(modifier, "No favourites yet. Star a contact in your contacts to see it here.")
-    } else {
-        Box(modifier.fillMaxSize()) { PeopleList(favourites, onOpen = { openId = it }, onCall = onCall) }
+    when {
+        prompt != null -> Box(modifier.fillMaxSize()) { PermissionCard(prompt) }
+        favourites.isEmpty() -> EmptyState(modifier, "No favourites yet. Star a contact in your contacts to see it here.")
+        else -> Box(modifier.fillMaxSize()) { PeopleList(favourites, onOpen = { openId = it }, onCall = onCall) }
     }
     openId?.let { ContactDetailsSheet(it, recents, onCall) { openId = null } }
 }
