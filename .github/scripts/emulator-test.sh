@@ -104,6 +104,7 @@ tap "Recents" && shot 07-recents-again
 # Ring the emulator and drive the React Native call screen (warnings only: emulator telephony can be flaky).
 # While the phone is in use Android shows the incoming call as a heads-up notification with Answer/Decline.
 if [ $ROLE -eq 1 ]; then
+  adb logcat -c
   adb emu gsm call 5551234
   sleep 6
   shot 08-incoming
@@ -111,13 +112,12 @@ if [ $ROLE -eq 1 ]; then
   soft_tap "Open call screen" 15
   if XY=$(wait_for "Answer" 20); then
     echo "Answer button at $XY"
-    adb logcat -c
     adb shell input tap $XY
     sleep 5; shot 09-in-call
     echo "--- after Answer: telecom ---"
     adb shell dumpsys telecom | grep -iE "Call TC@|state|answer" | head -25
-    echo "--- after Answer: logcat ---"
-    adb logcat -d | grep -iE "ReactNativeJS|E_DIALER|AndroidRuntime|InCallService|Telecom.*(answer|ACTIVE|RINGING)|dialer" | tail -40
+    echo "--- after Answer: app log (native call state -> bridge -> JS) ---"
+    adb logcat -d -s DialerCall:* ReactNativeJS:* AndroidRuntime:E | tail -40
     soft_tap "End call" 15 && { sleep 2; shot 10-call-ended; }
   else
     echo "::warning::'Answer' not found. On screen: $(on_screen)"

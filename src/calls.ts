@@ -13,7 +13,11 @@ export function useCallState() {
     // A live event always wins over the initial read, which may answer after a newer event arrived.
     const live = {ui: false, audio: false, ended: false, rec: false};
     const offs = [
-      onNative<CallUi>('callState', v => { live.ui = true; setUi(v); }),
+      onNative<CallUi>('callState', v => {
+        console.log(`[call] js got state=${v?.state ?? 'none'}`);
+        live.ui = true;
+        setUi(v);
+      }),
       onNative<AudioState>('callAudio', v => { live.audio = true; setAudio(v); }),
       onNative<EndedCall>('callEnded', v => { live.ended = true; setEnded(v); }),
       onNative<boolean>('recording', v => { live.rec = true; setRecording(v === true); }),

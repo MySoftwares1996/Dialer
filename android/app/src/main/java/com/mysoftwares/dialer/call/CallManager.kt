@@ -3,6 +3,7 @@ package com.mysoftwares.dialer.call
 import android.Manifest
 import android.content.Context
 import android.telephony.SmsManager
+import android.util.Log
 import android.widget.Toast
 import android.telecom.Call
 import android.telecom.CallAudioState
@@ -76,8 +77,13 @@ object CallManager {
 
     var service: CallService? = null
 
+    private const val TAG = "DialerCall"
+
     private val callback = object : Call.Callback() {
-        override fun onStateChanged(call: Call, state: Int) = refresh()
+        override fun onStateChanged(call: Call, state: Int) {
+            Log.i(TAG, "state changed -> $state")
+            refresh()
+        }
         override fun onDetailsChanged(call: Call, details: Call.Details) = refresh()
         override fun onParentChanged(call: Call, parent: Call?) = refresh()
         override fun onChildrenChanged(call: Call, children: MutableList<Call>) = refresh()
@@ -85,6 +91,8 @@ object CallManager {
     }
 
     fun onCallAdded(ctx: Context, call: Call) {
+        Log.i(TAG, "call added, state=${call.state}, tracked=${calls.size}")
+        if (call in calls) return
         calls += call
         _ended.value = null
         call.registerCallback(callback)
@@ -145,6 +153,16 @@ object CallManager {
         if (c.children.isNotEmpty()) "Conference call" else names[c] ?: numberOf(c).ifBlank { "Unknown" }
 
     private fun refresh() {
+        // Telecom's live list is the truth: drop copies left over if the service was re-bound mid-call,
+        // otherwise a stale "ringing" copy would keep the screen on Answer after the call was answered.
+        service?.calls?.let { live ->
+            val stale = calls.filter { it !in live }
+            if (stale.isNotEmpty()) {
+                Log.i(TAG, "dropping ${stale.size} stale call(s)")
+                stale.forEach { it.unregisterCallback(callback) }
+                calls.removeAll(stale.toSet())
+            }
+        }
         calls.forEach { c -> c.details?.connectTimeMillis?.takeIf { it > 0 }?.let { connectedAt[c] = it } }
         val p = primary()
         _ui.value = p?.let {
@@ -171,6 +189,7 @@ object CallManager {
                 },
             )
         }
+        Log.i(TAG, "ui state=${_ui.value?.state} calls=${calls.map { it.state }}")
         if (topLevel().none(::isLive)) CallRecorder.stop()
         service?.let { RingExtras.update(it, p?.state == Call.STATE_RINGING) }
         service?.let { CallNotifier.update(it) }

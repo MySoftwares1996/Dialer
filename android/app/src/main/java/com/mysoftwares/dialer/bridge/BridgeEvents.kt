@@ -1,6 +1,7 @@
 package com.mysoftwares.dialer.bridge
 
 import android.telecom.CallAudioState
+import android.util.Log
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.mysoftwares.dialer.call.CallManager
@@ -33,8 +34,9 @@ object BridgeEvents {
     }
 
     fun emit(name: String, json: String?) {
-        val rc = context ?: return
-        if (!rc.hasActiveReactInstance()) return
+        val rc = context
+        if (name == "callState") Log.i("DialerCall", "emit callState ctx=${rc != null} active=${rc?.hasActiveReactInstance()}")
+        if (rc == null || !rc.hasActiveReactInstance()) return
         rc.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit(name, json)
     }
 
