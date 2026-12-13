@@ -38,6 +38,7 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
   const t = useTheme();
   const [ver, setVer] = useState<VersionInfo | null>(null);
   const [isDefault, setIsDefault] = useState(true);
+  const [counts, setCounts] = useState<{rec: number; blocked: number; sim: string | null}>({rec: 0, blocked: 0, sim: null});
 
   const refresh = useCallback(async () => {
     await loadPrefs();
@@ -46,6 +47,9 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
   useEffect(() => {
     refresh();
     Native.version().then(setVer).catch(() => {});
+    Promise.all([Native.recordings().catch(() => []), Native.blocked().catch(() => []), Native.sims().catch(() => [])]).then(([r, b, sims]) =>
+      setCounts({rec: r.length, blocked: b.length, sim: sims.length > 1 ? `${sims.length} SIMs` : sims.length === 1 ? 'SIM 1' : null}),
+    );
   }, [refresh]);
 
   switch (page) {
@@ -81,9 +85,9 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
         </Group>
       ) : null}
       <Group>
-        <Cell icon="phoneFill" color={t.green} title="Calls" chevron onPress={() => onPage('calls')} />
-        <Cell icon="record" color={t.red} title="Recordings" chevron onPress={() => onPage('recordings')} />
-        <Cell icon="block" color={t.indigo} title="Blocked Numbers" chevron onPress={() => onPage('blocked')} />
+        <Cell icon="phoneFill" color={t.green} title="Calls" value={counts.sim ?? undefined} chevron onPress={() => onPage('calls')} />
+        <Cell icon="record" color={t.red} title="Recordings" value={counts.rec > 0 ? String(counts.rec) : undefined} chevron onPress={() => onPage('recordings')} />
+        <Cell icon="block" color={t.indigo} title="Blocked Numbers" value={counts.blocked > 0 ? String(counts.blocked) : undefined} chevron onPress={() => onPage('blocked')} />
       </Group>
       <Group>
         <Cell icon="sun" color={t.orange} title="Display & Sounds" chevron onPress={() => onPage('display')} />

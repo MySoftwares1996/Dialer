@@ -15,7 +15,7 @@ import {useNeedsDefault} from '../needsDefault';
 import {toast} from '../toast';
 import {Palette, useTheme} from '../theme';
 import {ContactIndex} from '../logic/contacts';
-import {formatNumber, digitsOnly, isBlankNumber} from '../logic/dial';
+import {formatNumber, digitsOnly, isBlankNumber, sameNumber} from '../logic/dial';
 import {formatDuration, listTime, relativeTime} from '../logic/format';
 import {describeNumber} from '../logic/number';
 import {recordingMatches} from '../logic/recordings';
@@ -359,6 +359,7 @@ function CallMenu({
       onClose={onClose}
       actions={actions}
       preview={
+        <>
         <View style={{flexDirection: 'row', alignItems: 'center', padding: 16}}>
           <Avatar name={who.name} uri={who.photo} size={54} />
           <View style={{flex: 1, marginLeft: 14}}>
@@ -371,7 +372,37 @@ function CallMenu({
             </View>
           </View>
         </View>
+        {has ? <HistoryStats t={t} number={c.number} /> : null}
+        </>
       }
     />
+  );
+}
+
+/** Calls, talk time and missed calls with one number, shown in the long-press preview. */
+function HistoryStats({t, number}: {t: Palette; number: string}) {
+  const {recents} = useData();
+  const h = useMemo(() => {
+    let calls = 0;
+    let talk = 0;
+    let missed = 0;
+    for (const r of recents) {
+      if (!sameNumber(r.number, number)) continue;
+      calls++;
+      talk += r.durationSec;
+      if (isMissed(r.type)) missed++;
+    }
+    return {calls, talk, missed};
+  }, [recents, number]);
+  const cells: [string, string][] = [[String(h.calls), 'calls'], [h.talk > 0 ? formatDuration(h.talk) : '0s', 'talk time'], [String(h.missed), 'missed']];
+  return (
+    <View style={{flexDirection: 'row', paddingHorizontal: 12, paddingBottom: 14, gap: 8}}>
+      {cells.map(([v, l]) => (
+        <View key={l} style={{flex: 1, backgroundColor: t.fill, borderRadius: 14, paddingVertical: 8, alignItems: 'center'}}>
+          <Text style={{color: l === 'missed' && h.missed > 0 ? t.red : t.text, fontSize: 17, fontWeight: '800'}}>{v}</Text>
+          <Text style={{color: t.sub, fontSize: 11.5, marginTop: 1}}>{l}</Text>
+        </View>
+      ))}
+    </View>
   );
 }

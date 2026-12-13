@@ -101,6 +101,36 @@ const Elapsed = memo(function Elapsed({since, style}: {since: number; style?: ob
   return <Text style={[{color: W, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums']}, style]}>{formatElapsed(elapsedSec(since, now))}</Text>;
 });
 
+/** Animated voice bars shown during a call. They move while the call is live and flatten when muted. */
+const BARS = 34;
+function Waves({live}: {live: boolean}) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!live) return;
+    const loop = Animated.loop(Animated.timing(v, {toValue: 1, duration: 1600, easing: Easing.linear, useNativeDriver: true}));
+    loop.start();
+    return () => {
+      loop.stop();
+      v.setValue(0);
+    };
+  }, [live, v]);
+  const steps = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
+  return (
+    <View style={{height: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 24}} pointerEvents="none">
+      {Array.from({length: BARS}, (_, i) => {
+        const base = 0.22 + 0.78 * Math.abs(Math.sin(i * 0.55)) * (1 - Math.abs(i - BARS / 2) / (BARS * 0.75));
+        const out = steps.map(x => (live ? Math.max(0.12, base * (0.45 + 0.55 * Math.abs(Math.sin(Math.PI * (x * 2 + i / 7))))) : 0.12));
+        return (
+          <Animated.View
+            key={i}
+            style={{width: 4, height: 68, borderRadius: 2, backgroundColor: i % 5 === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(150,190,255,0.8)', transform: [{scaleY: v.interpolate({inputRange: steps, outputRange: out})}]}}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
 /** Soft rings that ripple out from the caller's picture while the phone rings. */
 function Pulse({size}: {size: number}) {
   const a = useLoop(2200);
@@ -134,6 +164,25 @@ function Caller({ui, line, digits, ringing}: {ui: CallUi; line: React.ReactNode;
   const title = ui.isConference ? 'Conference Call' : ui.name ?? (priv ? 'Private Number' : formatNumber(ui.number));
   const compact = digits !== undefined;
   const pic = 112;
+  if (ringing && !compact) {
+    return (
+      <View style={{paddingTop: 30, paddingHorizontal: 26}}>
+        <View style={{flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8}}>{line}</View>
+        <Text style={{color: W, fontSize: 50, fontWeight: '800', letterSpacing: -1.6, marginTop: 14}} numberOfLines={2} adjustsFontSizeToFit>{title}</Text>
+        {ui.name && !priv && !ui.isConference ? <Text style={{color: DIM, fontSize: 16, marginTop: 4}}>{formatNumber(ui.number)}</Text> : null}
+        <View style={{alignSelf: 'center', width: pic, height: pic, alignItems: 'center', justifyContent: 'center', marginTop: 64}}>
+          <Pulse size={pic} />
+          <Glass radius={pic / 2} style={{width: pic, height: pic, alignItems: 'center', justifyContent: 'center'}}>
+            {ui.isConference || !ui.name ? (
+              <Icon name={ui.isConference ? 'people' : 'person'} size={52} color={W} />
+            ) : (
+              <Text style={{color: W, fontSize: 44, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>
+            )}
+          </Glass>
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={{alignItems: 'center', paddingTop: compact ? 20 : 42, paddingHorizontal: 24}}>
       {compact ? null : (
@@ -471,7 +520,20 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
         <Caller ui={ui} line={line} digits={pad ? digits : undefined} />
       </View>
       <View style={{alignItems: 'center', paddingBottom: 40, flex: landscape ? 1 : undefined, justifyContent: 'center'}}>
-        {pad ? keypad : <View style={{borderRadius: 34, paddingVertical: 6, marginBottom: 22}}>{controls}</View>}
+        {pad ? keypad : (
+          <>
+            <Waves live={!muted} />
+            <Glass radius={34} style={{paddingVertical: 10, paddingHorizontal: 8, marginTop: 10, marginBottom: 22, alignItems: 'center'}}>
+              {recording ? (
+                <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 2}}>
+                  <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: DARK.red, marginRight: 7}} />
+                  <Text style={{color: W, fontSize: 13.5, fontWeight: '600'}}>Recording</Text>
+                </View>
+              ) : null}
+              {controls}
+            </Glass>
+          </>
+        )}
         {pad ? (
           // iOS-style bottom row: End call in the middle, Hide on the right to get back to the call buttons.
           <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch'}}>
