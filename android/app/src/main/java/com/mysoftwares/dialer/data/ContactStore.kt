@@ -327,11 +327,16 @@ object ContactStore {
      */
     fun actionIntents(ctx: Context, dataId: Long, mime: String): List<Intent> {
         val view = intentFor(dataId, mime)
-        // The exact screen the app registered (an explicit intent needs no default category), then the plain intent.
-        val target = runCatching { ctx.packageManager.resolveActivity(view, 0)?.activityInfo }.getOrNull()?.takeIf { it.packageName != "android" }
+        // Every app that handles the row. With a cloned app installed (two WhatsApps) Android would show a chooser,
+        // so aim straight at the original: the package named in the data type, e.g. ...vnd.com.whatsapp.profile.
+        val owner = mime.substringAfter("/vnd.", "").substringBeforeLast('.', "")
+        val found = runCatching { ctx.packageManager.queryIntentActivities(view, 0).map { it.activityInfo } }.getOrDefault(emptyList())
+            .filter { it.packageName != "android" && it.exported }
+            .sortedBy { if (it.packageName == owner) 0 else 1 }
+        val target = found.firstOrNull()
         val pkg = target?.packageName
         val out = ArrayList<Intent>()
-        if (target != null) out += Intent(view).setClassName(target.packageName, target.name)
+        for (t in found) out += Intent(view).setClassName(t.packageName, t.name)
         out += view
         if (kindOf(mime) == 0 && mime.contains("whatsapp", ignoreCase = true)) {
             val digits = runCatching {
