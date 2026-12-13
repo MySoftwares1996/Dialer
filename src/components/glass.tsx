@@ -1,49 +1,60 @@
-import React, {memo, useEffect, useRef, useState} from 'react';
-import {AppState, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewProps, ViewStyle, useWindowDimensions} from 'react-native';
+import React, {memo, useState} from 'react';
+import {
+  Dimensions, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewProps, ViewStyle, processColor, requireNativeComponent,
+} from 'react-native';
 import Svg, {Circle, Defs, LinearGradient, RadialGradient, Rect, Stop} from 'react-native-svg';
-import {BlurView} from '@react-native-community/blur';
 import {Blob, Palette, useTheme} from '../theme';
 
 /**
- * Real blur needs a live activity when the view is created. Once the app has been in the foreground the
- * blur stays; before that (e.g. a re-render while the app starts in the background) a tinted fill is used.
+ * react-native-svg throws away a stop colour's own transparency (it uses stopOpacity alone), so an
+ * rgba stop would be drawn solid. This splits the colour's alpha out into stopOpacity.
  */
-export function useBlurReady(): boolean {
-  const [active, setActive] = useState(AppState.currentState === 'active');
-  const ever = useRef(active);
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', s => setActive(s === 'active'));
-    return () => sub.remove();
-  }, []);
-  if (active) ever.current = true;
-  return ever.current;
+function stop(offset: string, color: string, opacity = 1) {
+  const c = processColor(color);
+  if (typeof c !== 'number') return <Stop offset={offset} stopColor={color} stopOpacity={opacity} />;
+  const alpha = ((c >>> 24) & 0xff) / 255;
+  const rgb = `#${(c & 0xffffff).toString(16).padStart(6, '0')}`;
+  return <Stop offset={offset} stopColor={rgb} stopOpacity={alpha * opacity} />;
 }
 
-/** Real background blur of everything behind this view (Android BlurView), with a colour laid over it. */
+/** The app's own native blur view (see GlassBlurView.kt): children are drawn on top of the blur, never into it. */
+const GlassBlurView = requireNativeComponent<ViewProps & {blurRadius: number; overlayColor: string; children?: React.ReactNode}>('GlassBlurView');
+
+const blurRadius = (amount: number) => Math.max(1, Math.min(25, Math.round(amount * 0.8)));
+
+/** Real background blur of everything behind this view, with a colour laid over it. */
 export function Blur({tint, amount = 28, style}: {tint: string; amount?: number; style?: StyleProp<ViewStyle>}) {
-  const t = useTheme();
-  const ready = useBlurReady();
-  if (!ready) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: t.dark ? 'rgba(20,20,30,0.92)' : 'rgba(248,249,253,0.94)'}, style]} />;
-  return <BlurView pointerEvents="none" style={[StyleSheet.absoluteFill, style]} blurType={t.dark ? 'dark' : 'light'} blurAmount={amount} overlayColor={tint} />;
+  return <GlassBlurView pointerEvents="none" style={[StyleSheet.absoluteFill, style]} blurRadius={blurRadius(amount)} overlayColor={tint} />;
+}
+
+/** Fills its parent; sized from its own layout (window height on Android leaves out the system bars). */
+function useFill() {
+  const screen = Dimensions.get('screen');
+  const [size, setSize] = useState({width: screen.width, height: screen.height});
+  const onLayout = (e: LayoutChangeEvent) => {
+    const {width, height} = e.nativeEvent.layout;
+    if (width > 0 && height > 0) setSize(s => (Math.abs(s.width - width) < 0.5 && Math.abs(s.height - height) < 0.5 ? s : {width, height}));
+  };
+  return {...size, onLayout};
 }
 
 /** The soft colour glows behind every screen (light or dark set from the theme). */
 export const Aurora = memo(function Aurora({blobs, base}: {blobs?: Blob[]; base?: string}) {
   const t = useTheme();
-  const {width, height} = useWindowDimensions();
+  const {width, height, onLayout} = useFill();
   const list = blobs ?? t.aurora;
   const sx = width / 420;
   const sy = height / 920;
   const k = Math.max(sx, sy);
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={onLayout}>
       <Svg width={width} height={height}>
         <Defs>
           {list.map(([, , , c, o], i) => (
             <RadialGradient key={i} id={`au${i}`} cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={c} stopOpacity={o ?? 0.75} />
-              <Stop offset="0.45" stopColor={c} stopOpacity={(o ?? 0.75) * 0.6} />
-              <Stop offset="1" stopColor={c} stopOpacity={0} />
+              {stop('0', c, o ?? 0.75)}
+              {stop('0.45', c, (o ?? 0.75) * 0.6)}
+              {stop('1', c, 0)}
             </RadialGradient>
           ))}
         </Defs>
@@ -62,8 +73,8 @@ export const Grad = memo(function Grad({from, to, diagonal}: {from: string; to: 
     <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill}>
       <Defs>
         <LinearGradient id="g" x1="0" y1="0" x2={diagonal ? '1' : '0'} y2="1">
-          <Stop offset="0" stopColor={from} />
-          <Stop offset="1" stopColor={to} />
+          {stop('0', from)}
+          {stop('1', to)}
         </LinearGradient>
       </Defs>
       <Rect width="100%" height="100%" fill="url(#g)" />
@@ -78,14 +89,14 @@ const GlassSkin = memo(function GlassSkin({t, w, h, radius, fill}: {t: Palette; 
     <Svg pointerEvents="none" width={w} height={h} style={StyleSheet.absoluteFill}>
       <Defs>
         <LinearGradient id="f" x1="0" y1="0" x2="0.55" y2="1">
-          <Stop offset="0" stopColor={t.glassTop} />
-          <Stop offset="1" stopColor={t.glassBottom} />
+          {stop('0', t.glassTop)}
+          {stop('1', t.glassBottom)}
         </LinearGradient>
         <LinearGradient id="r" x1="0" y1="0" x2="0.8" y2="1">
-          <Stop offset="0" stopColor={t.rim} />
-          <Stop offset="0.34" stopColor={t.rimSoft} />
-          <Stop offset="0.6" stopColor={t.rimSoft} stopOpacity={0.3} />
-          <Stop offset="1" stopColor={t.rim} stopOpacity={0.55} />
+          {stop('0', t.rim)}
+          {stop('0.34', t.rimSoft)}
+          {stop('0.6', t.rimSoft, 0.3)}
+          {stop('1', t.rim, 0.55)}
         </LinearGradient>
       </Defs>
       {fill ? <Rect x={0} y={0} width={w} height={h} rx={r} fill="url(#f)" /> : null}
@@ -96,7 +107,8 @@ const GlassSkin = memo(function GlassSkin({t, w, h, radius, fill}: {t: Palette; 
 
 /**
  * A glass surface. `blur` turns on real background blur: use it where detailed content scrolls behind
- * (the tab bar, headers); over the aurora alone the gradient is enough and much cheaper.
+ * (the tab bar, headers); over the aurora alone the gradient is enough and much cheaper. Rounded corners
+ * of a blurred surface are clipped natively, from `radius` (or a borderRadius in `style`).
  */
 export function Glass({
   children, style, radius = 24, blur, tint, fill = true, onLayout, ...rest
@@ -108,10 +120,19 @@ export function Glass({
     setSize(s => (s && Math.abs(s.w - width) < 0.5 && Math.abs(s.h - height) < 0.5 ? s : {w: width, h: height}));
     onLayout?.(e);
   };
+  const skin = size ? <GlassSkin t={t} w={size.w} h={size.h} radius={radius} fill={fill} /> : null;
+  if (blur) {
+    // The content goes inside the blur view, so it is never blurred into its own background.
+    return (
+      <GlassBlurView {...rest} onLayout={layout} blurRadius={blurRadius(28)} overlayColor={tint ?? t.blurTint} style={[{borderRadius: radius}, style]}>
+        {skin}
+        {children}
+      </GlassBlurView>
+    );
+  }
   return (
     <View {...rest} onLayout={layout} style={[{borderRadius: radius, overflow: 'hidden'}, style]}>
-      {blur ? <Blur tint={tint ?? t.blurTint} /> : null}
-      {size ? <GlassSkin t={t} w={size.w} h={size.h} radius={radius} fill={fill} /> : null}
+      {skin}
       {children}
     </View>
   );
@@ -132,13 +153,13 @@ export const Mesh = memo(function Mesh({colors, w, h, lite}: {colors: string[]; 
     <Svg pointerEvents="none" width={w} height={h} style={StyleSheet.absoluteFill}>
       <Defs>
         <LinearGradient id="mb" x1="0" y1="0" x2="0.6" y2="1">
-          <Stop offset="0" stopColor={c[1]} />
-          <Stop offset="1" stopColor={c[4]} />
+          {stop('0', c[1])}
+          {stop('1', c[4])}
         </LinearGradient>
         {spots.map(([cx, cy, rx, ry, col], i) => (
           <RadialGradient key={i} id={`m${i}`} cx={cx} cy={cy} rx={rx} ry={ry} fx={cx} fy={cy}>
-            <Stop offset="0" stopColor={col} stopOpacity={1} />
-            <Stop offset="1" stopColor={col} stopOpacity={0} />
+            {stop('0', col, 1)}
+            {stop('1', col, 0)}
           </RadialGradient>
         ))}
       </Defs>
@@ -175,8 +196,8 @@ export const Glow = memo(function Glow({color, size, opacity = 0.55}: {color: st
       <Svg width={s} height={s}>
         <Defs>
           <RadialGradient id="gl" cx="50%" cy="50%" r="50%">
-            <Stop offset="0.35" stopColor={color} stopOpacity={opacity} />
-            <Stop offset="1" stopColor={color} stopOpacity={0} />
+            {stop('0.35', color, opacity)}
+            {stop('1', color, 0)}
           </RadialGradient>
         </Defs>
         <Circle cx={s / 2} cy={s / 2} r={s / 2} fill="url(#gl)" />

@@ -160,6 +160,23 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         try { rc.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) { }
     }
 
+    /**
+     * Opens another app's screen from the visible activity, the way a Contacts app does. Some phones (MIUI,
+     * HyperOS) quietly drop screens started from the application context, so that is only the fallback.
+     * Runs on the main thread; false when nothing could take the intent.
+     */
+    private fun open(intent: Intent): Boolean {
+        val act = currentActivity?.takeIf { !it.isFinishing && !it.isDestroyed }
+        return try {
+            if (act != null) act.startActivity(intent) else rc.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     private fun fileUri(f: File): Uri = FileProvider.getUriForFile(rc, "${rc.packageName}.files", f)
 
     private fun share(uri: Uri, mime: String) = start(
@@ -201,8 +218,10 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         withContext(Dispatchers.IO) { ContactStore.apps(rc, contactId.toLong()).toString() }
     }
 
-    @ReactMethod fun openContactAction(dataId: Double, mime: String, promise: Promise) = io(promise) {
-        ContactStore.openAction(rc, dataId.toLong(), mime)
+    @ReactMethod fun openContactAction(dataId: Double, mime: String, promise: Promise) = launch(promise) {
+        // The app's own screen for that action first; for a chat, its web link as a second way in.
+        val intents = withContext(Dispatchers.IO) { ContactStore.actionIntents(rc, dataId.toLong(), mime) }
+        intents.any { open(it) }
     }
 
     @ReactMethod fun getContactAccounts(promise: Promise) = launch(promise) {
@@ -210,7 +229,7 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     }
 
     @ReactMethod fun saveContact(formJson: String, promise: Promise) = launch(promise) {
-        withContext(Dispatchers.IO) { ContactStore.save(rc, JSONObject(formJson)).toDouble() }
+        withContext(Dispatchers.IO) { ContactStore.save(rc, JSONObject(formJson)).toString() }
     }
 
     @ReactMethod fun deleteContact(contactId: Double, promise: Promise) = launch(promise) {
@@ -357,7 +376,7 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     @ReactMethod fun openAppSettings(promise: Promise) = sync(promise) {
         start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${rc.packageName}"))); true
     }
-    @ReactMethod fun openUrl(url: String, promise: Promise) = sync(promise) { start(Intent(Intent.ACTION_VIEW, Uri.parse(url))); true }
+    @ReactMethod fun openUrl(url: String, promise: Promise) = main(promise) { open(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 
     @ReactMethod fun playTone(digit: String, promise: Promise) = sync(promise) {
         val t = tone ?: runCatching { ToneGenerator(AudioManager.STREAM_DTMF, 70) }.getOrNull().also { tone = it }

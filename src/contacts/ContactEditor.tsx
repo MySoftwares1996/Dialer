@@ -129,10 +129,10 @@ export function ContactEditor({
     setBusy(true);
     try {
       const json = toSaveJson(original, {...form, events}, {newPhoto: photo.path, removePhoto: photo.remove && !photo.path, ringtoneChanged: ringChanged});
-      const id = await Native.saveContact(json);
+      const r = await Native.saveContact(json);
       reload();
-      toast(isNew ? 'Contact saved' : 'Changes saved');
-      onSaved(id);
+      toast(r.photoFailed ? "Saved, but the photo couldn't be set." : isNew ? 'Contact saved' : 'Changes saved');
+      onSaved(r.contactId);
     } catch (e) {
       setError(`Couldn't save the contact. ${e instanceof Error ? e.message : ''}`.trim());
     } finally {

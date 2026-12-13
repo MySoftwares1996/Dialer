@@ -91,7 +91,12 @@ export const Native = {
   contactApps: async (id: number) => parse<ContactApp[]>(await N.getContactApps(id)) ?? [],
   openContactAction: (dataId: number, mime: string) => yes(N.openContactAction(dataId, mime)),
   contactAccounts: async () => parse<Account[]>(await N.getContactAccounts()) ?? [],
-  saveContact: (form: Record<string, unknown>) => N.saveContact(JSON.stringify(form)) as Promise<number>,
+  /** Saves the editor form; `contactId` is the contact's id after the write (it can change when a name changes). */
+  saveContact: async (form: Record<string, unknown>) => {
+    const r = parse<{contactId: number; photoFailed: boolean}>(await N.saveContact(JSON.stringify(form)));
+    if (!r) throw new Error('No answer from the contact store.');
+    return r;
+  },
   deleteContact: (id: number) => yes(N.deleteContact(id)),
   pickPhoto: () => N.pickPhoto() as Promise<string | null>,
   pickRingtone: async (current: string | null) => parse<{uri: string | null; title: string | null}>(await N.pickRingtone(current)),

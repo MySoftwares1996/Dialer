@@ -81,8 +81,13 @@ export function ContactUIProvider({children, pages = true}: {children: React.Rea
               number={p.route.kind === 'new' ? p.route.number : p.route.addNumber}
               onCancel={() => close(p.key)}
               onSaved={id => {
-                if (p.route.kind === 'new' && id > 0) replace(p.key, {kind: 'contact', contactId: id});
-                else close(p.key);
+                if (p.route.kind === 'new' && id > 0) return replace(p.key, {kind: 'contact', contactId: id});
+                // Android can give an edited contact a new id (a changed name joins or splits it): follow it.
+                const old = p.route.kind === 'edit' ? p.route.contactId : null;
+                if (old != null && id > 0 && id !== old) {
+                  setStack(s => s.map(x => (x.route.kind === 'contact' && x.route.contactId === old ? {...x, route: {kind: 'contact', contactId: id}} : x)));
+                }
+                close(p.key);
               }}
               onDeleted={() => setStack(s => s.filter(x => x.route.kind !== 'contact' || x.route.contactId !== (p.route as {contactId: number}).contactId).map(x => (x.key === p.key ? {...x, closing: true} : x)))}
             />

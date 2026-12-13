@@ -321,17 +321,40 @@ object ContactStore {
         }
     }
 
-    fun openAction(ctx: Context, dataId: Long, mime: String): Boolean = runCatching {
-        ctx.startActivity(intentFor(dataId, mime).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    }.getOrDefault(false)
+    /**
+     * Ways to open one of those actions, best first: the app's own handler for the data row (aimed at that
+     * app's screen, so no chooser), then for a WhatsApp chat its wa.me link, which every WhatsApp build accepts.
+     */
+    fun actionIntents(ctx: Context, dataId: Long, mime: String): List<Intent> {
+        val view = intentFor(dataId, mime)
+        // The exact screen the app registered (an explicit intent needs no default category), then the plain intent.
+        val target = runCatching { ctx.packageManager.resolveActivity(view, 0)?.activityInfo }.getOrNull()?.takeIf { it.packageName != "android" }
+        val pkg = target?.packageName
+        val out = ArrayList<Intent>()
+        if (target != null) out += Intent(view).setClassName(target.packageName, target.name)
+        out += view
+        if (kindOf(mime) == 0 && mime.contains("whatsapp", ignoreCase = true)) {
+            val digits = runCatching {
+                ctx.contentResolver.query(ContentUris.withAppendedId(Data.CONTENT_URI, dataId), arrayOf(Data.DATA1), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            }.getOrNull().orEmpty().substringBefore('@').filter { it.isDigit() }
+            if (digits.length >= 6) {
+                val wa = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits"))
+                out += if (pkg != null) Intent(wa).setPackage(pkg) else wa
+            }
+        }
+        return out
+    }
 
     // ------------------------------------------------------------------ write
 
     private fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).trim().ifEmpty { null }
 
-    /** Writes the form back in one batch and returns the contact id (new or existing). */
-    fun save(ctx: Context, f: JSONObject): Long {
+    /**
+     * Writes the form back in one batch. Returns the contact id as it is after the write (Android may join or
+     * split contacts when a name changes, which gives a new id) and whether the photo could not be stored.
+     */
+    fun save(ctx: Context, f: JSONObject): JSONObject {
         val cr = ctx.contentResolver
         val ops = ArrayList<ContentProviderOperation>()
         val contactId0 = f.optLong("contactId", -1)
@@ -438,16 +461,24 @@ object ContactStore {
             val res = cr.applyBatch(ContactsContract.AUTHORITY, ops)
             if (back) rawId = res[0].uri?.let { ContentUris.parseId(it) } ?: -1
         }
-        val contactId = if (!isNew) contactId0 else contactIdOf(ctx, rawId)
+        if (isNew && rawId <= 0) throw IllegalStateException("The contact could not be created.")
+        val contactId = contactIdOf(ctx, rawId).takeIf { it > 0 } ?: contactId0
 
-        f.optString("newPhoto").takeIf { it.isNotBlank() && rawId > 0 }?.let { writePhoto(ctx, rawId, it.removePrefix("file://")) }
-        if (f.optBoolean("ringtoneChanged") && contactId > 0) {
-            cr.update(
-                ContentUris.withAppendedId(Contacts.CONTENT_URI, contactId),
-                android.content.ContentValues().apply { put(Contacts.CUSTOM_RINGTONE, f.text("ringtone")) }, null, null,
-            )
+        // The contact itself is saved by now: a picture or ringtone that fails must not report the whole save
+        // as failed, or saving again would make a second copy of a new contact.
+        var photoFailed = false
+        f.optString("newPhoto").takeIf { it.isNotBlank() && rawId > 0 }?.let {
+            photoFailed = runCatching { writePhoto(ctx, rawId, it.removePrefix("file://")) }.getOrDefault(false) != true
         }
-        return contactId
+        if (f.optBoolean("ringtoneChanged") && contactId > 0) {
+            runCatching {
+                cr.update(
+                    ContentUris.withAppendedId(Contacts.CONTENT_URI, contactId),
+                    android.content.ContentValues().apply { put(Contacts.CUSTOM_RINGTONE, f.text("ringtone")) }, null, null,
+                )
+            }
+        }
+        return JSONObject().put("contactId", contactId.toDouble()).put("photoFailed", photoFailed)
     }
 
     private fun contactIdOf(ctx: Context, rawId: Long): Long {
@@ -457,13 +488,16 @@ object ContactStore {
         )?.use { if (it.moveToFirst()) it.getLong(0) else -1 } ?: -1
     }
 
-    private fun writePhoto(ctx: Context, rawId: Long, path: String) {
+    private fun writePhoto(ctx: Context, rawId: Long, path: String): Boolean {
         // Only pictures preparePhoto() made: never read an arbitrary path handed over from JS.
         val dir = File(ctx.cacheDir, "photos").canonicalFile
-        val file = File(path).canonicalFile.takeIf { it.isFile && it.parentFile == dir } ?: return
+        val file = File(path).canonicalFile.takeIf { it.isFile && it.parentFile == dir } ?: return false
         val bytes = file.readBytes()
         val uri = Uri.withAppendedPath(ContentUris.withAppendedId(RawContacts.CONTENT_URI, rawId), RawContacts.DisplayPhoto.CONTENT_DIRECTORY)
-        ctx.contentResolver.openAssetFileDescriptor(uri, "rw")?.use { fd -> fd.createOutputStream().use { it.write(bytes) } }
+        val fd = ctx.contentResolver.openAssetFileDescriptor(uri, "rw") ?: return false
+        fd.use { d -> d.createOutputStream().use { it.write(bytes) } }
+        runCatching { file.delete() }
+        return true
     }
 
     fun delete(ctx: Context, contactId: Long): Boolean =

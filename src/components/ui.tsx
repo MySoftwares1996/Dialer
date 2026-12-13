@@ -229,7 +229,7 @@ export function Group({children, header, footer, style, inset = 16}: {children: 
   const t = useTheme();
   const rows = React.Children.toArray(children).filter(Boolean);
   return (
-    <View style={[{marginHorizontal: 16, marginBottom: 8}, style]}>
+    <View style={[{marginHorizontal: 16, marginBottom: 8, marginTop: header ? 0 : 14}, style]}>
       {header ? <Text style={{color: t.sub, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.6, marginLeft: 6, marginTop: 14, marginBottom: 7}}>{header.toUpperCase()}</Text> : null}
       <Glass radius={22}>
         {rows.map((r, i) => (

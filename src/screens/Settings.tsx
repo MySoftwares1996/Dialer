@@ -271,7 +271,7 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
       </Group>
       <Confirm visible={licences} title="Open-Source Licences" cancel="Close" onCancel={() => setLicences(false)}>
         <Text style={{color: t.text, fontSize: 13.5, lineHeight: 19, textAlign: 'center'}}>
-          {'React Native, React, Hermes · react-native-svg · react-native-gesture-handler · @react-native-community/blur (MIT)\nBlurView by Dimezis · AndroidX · Kotlin coroutines (Apache 2.0)'}
+          {'React Native, React, Hermes · react-native-svg · react-native-gesture-handler (MIT)\nBlurView by Dimezis · AndroidX · Kotlin coroutines (Apache 2.0)'}
         </Text>
       </Confirm>
     </ScrollView>

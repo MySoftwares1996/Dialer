@@ -1,7 +1,8 @@
-import React, {useRef} from 'react';
-import {Animated, Pressable, Text, View} from 'react-native';
+import React, {useEffect, useRef} from 'react';
+import {Animated, Pressable, Text, View, useWindowDimensions} from 'react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import {Icon, IconName} from './Icon';
+import {Native} from '../native';
 
 export interface SwipeAction {
   icon: IconName;
@@ -14,8 +15,9 @@ export interface SwipeAction {
 let openRow: Swipeable | null = null;
 
 /**
- * Swipe a row right for its main action (runs as soon as the row opens), left to reveal buttons.
- * Built on gesture-handler's Swipeable, so vertical scrolling is never stolen.
+ * Swipe a row right for its main action, left to reveal buttons. Built on gesture-handler's Swipeable.
+ * The main action needs a deliberate swipe (about 40% of the row) and runs once the row has slid open.
+ * A mostly vertical drag fails the swipe, so list scrolling is never taken over.
  */
 export function SwipeRow({
   children, enabled = true, start, end, radius = 0,
@@ -23,19 +25,30 @@ export function SwipeRow({
   children: React.ReactNode; enabled?: boolean; start?: SwipeAction; end?: SwipeAction[]; radius?: number;
 }) {
   const ref = useRef<Swipeable>(null);
+  const self = useRef<Swipeable | null>(null);
+  const {width} = useWindowDimensions();
+  // Forget this row if it goes away while open (deleted, filtered out, list re-rendered).
+  useEffect(() => () => {
+    if (openRow && openRow === self.current) openRow = null;
+  }, []);
   if (!enabled) return <>{children}</>;
   const close = () => ref.current?.close();
   return (
     <Swipeable
       ref={ref}
-      friction={1.6}
-      leftThreshold={86}
-      rightThreshold={50}
+      friction={1}
+      leftThreshold={Math.max(110, (width - 32) * 0.4)}
+      rightThreshold={48}
       overshootRight={false}
+      dragOffsetFromLeftEdge={18}
+      dragOffsetFromRightEdge={18}
+      failOffsetY={[-12, 12]}
       containerStyle={{borderRadius: radius}}
-      onSwipeableWillOpen={() => {
+      onSwipeableWillOpen={dir => {
         if (openRow && openRow !== ref.current) openRow.close();
         openRow = ref.current;
+        self.current = ref.current;
+        if (dir === 'left' && start) Native.haptic().catch(() => {});
       }}
       onSwipeableOpen={dir => {
         if (dir === 'left' && start) {

@@ -148,6 +148,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Real background blur for the glass surfaces (used by ui/GlassBlurView)
+    implementation("com.github.Dimezis:BlurView:version-2.0.4")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")

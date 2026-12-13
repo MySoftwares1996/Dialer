@@ -94,6 +94,10 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
     if (numbers.length > 1) setChooseCall(kind);
     else if (first) kind === 'call' ? call(first) : Native.sendSms(first);
   };
+  const openAction = (a: {id: number; mime: string}, appName: string) =>
+    Native.openContactAction(a.id, a.mime).then(ok => {
+      if (!ok) toast(`Couldn't open ${appName}.`);
+    });
   const share = () =>
     Native.shareText([name, ...numbers.map(formatNumber), ...(form?.emails.map(e => e.value) ?? [])].filter(Boolean).join('\n'));
   const toggleStar = async () => {
@@ -123,7 +127,7 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
   const posterH = Math.min(height * 0.5, 440);
   const white = '#fff';
   const third: {icon: IconName; label: string; onPress: () => void} = video
-    ? {icon: 'video', label: 'Video', onPress: () => Native.openContactAction(video.id, video.mime)}
+    ? {icon: 'video', label: 'Video', onPress: () => openAction(video, 'the video call')}
     : email
       ? {icon: 'mail', label: 'Mail', onPress: () => Native.openUrl(`mailto:${email}`)}
       : {icon: 'share', label: 'Share', onPress: share};
@@ -183,7 +187,7 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
             </View>
             <Glass radius={22} style={{marginHorizontal: 16}}>
               {app.actions.map((a, i) => (
-                <Line key={a.id} index={i} onPress={() => Native.openContactAction(a.id, a.mime)}>
+                <Line key={a.id} index={i} onPress={() => openAction(a, app.name)}>
                   <Text style={{flex: 1, color: t.text, fontSize: 16.5}} numberOfLines={2}>{a.label}</Text>
                   <Icon name={KIND_ICON[a.kind] ?? 'chevron'} size={20} color={t.primary} />
                 </Line>
