@@ -1,4 +1,4 @@
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Animated, Pressable, Text, View, useWindowDimensions} from 'react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import {Icon, IconName} from './Icon';
@@ -27,6 +27,8 @@ export function SwipeRow({
   const ref = useRef<Swipeable>(null);
   const self = useRef<Swipeable | null>(null);
   const {width} = useWindowDimensions();
+  // The action icons are SVGs: build them only while a swipe is under way, so idle rows stay cheap to scroll.
+  const [armed, setArmed] = useState(false);
   // Forget this row if it goes away while open (deleted, filtered out, list re-rendered).
   useEffect(() => () => {
     if (openRow && openRow === self.current) openRow = null;
@@ -44,7 +46,9 @@ export function SwipeRow({
       dragOffsetFromRightEdge={18}
       failOffsetY={[-12, 12]}
       containerStyle={{borderRadius: radius}}
+      onSwipeableOpenStartDrag={() => setArmed(true)}
       onSwipeableWillOpen={dir => {
+        setArmed(true);
         if (openRow && openRow !== ref.current) openRow.close();
         openRow = ref.current;
         self.current = ref.current;
@@ -57,16 +61,17 @@ export function SwipeRow({
         }
       }}
       onSwipeableClose={() => {
+        setArmed(false);
         if (openRow === ref.current) openRow = null;
       }}
       renderLeftActions={
         start
           ? (_p, drag) => (
               <View style={{flex: 1, backgroundColor: start.color, justifyContent: 'center', paddingLeft: 26}}>
-                <Animated.View style={{flexDirection: 'row', alignItems: 'center', transform: [{scale: drag.interpolate({inputRange: [0, 90, 160], outputRange: [0.6, 1, 1.12], extrapolate: 'clamp'})}]}}>
+                {armed ? <Animated.View style={{flexDirection: 'row', alignItems: 'center', transform: [{scale: drag.interpolate({inputRange: [0, 90, 160], outputRange: [0.6, 1, 1.12], extrapolate: 'clamp'})}]}}>
                   <Icon name={start.icon} size={24} color="#fff" />
                   <Text style={{color: '#fff', fontWeight: '700', fontSize: 15, marginLeft: 8}}>{start.label}</Text>
-                </Animated.View>
+                </Animated.View> : null}
               </View>
             )
           : undefined
@@ -79,7 +84,7 @@ export function SwipeRow({
                   <Animated.View
                     key={a.label}
                     style={{flex: 1, transform: [{translateX: drag.interpolate({inputRange: [-end.length * 78, 0], outputRange: [0, (end.length - i) * 78], extrapolate: 'clamp'})}]}}>
-                    <Pressable
+                    {armed ? <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={a.label}
                       onPress={() => {
@@ -89,7 +94,7 @@ export function SwipeRow({
                       style={{flex: 1, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center'}}>
                       <Icon name={a.icon} size={22} color="#fff" />
                       <Text style={{color: '#fff', fontSize: 12.5, fontWeight: '600', marginTop: 3}}>{a.label}</Text>
-                    </Pressable>
+                    </Pressable> : null}
                   </Animated.View>
                 ))}
               </View>

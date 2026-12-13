@@ -260,7 +260,10 @@ function TodayCard({t, calls, missed, talk, hours}: {t: Palette; calls: number; 
   );
 }
 
-const CallRow = memo(function CallRow({
+const CallRow = memo(CallRowBase, (a, b) =>
+  a.t === b.t && a.g === b.g && a.first === b.first && a.last === b.last && a.spam === b.spam && a.who.title === b.who.title && a.who.name === b.who.name && a.who.photo === b.who.photo && a.who.contactId === b.who.contactId && a.onCall === b.onCall && a.onInfo === b.onInfo);
+
+function CallRowBase({
   t, g, first, last, who, spam, onCall, onInfo, onMenu, onDelete,
 }: {
   t: Palette; g: CallGroup; first: boolean; last: boolean; who: Who; spam: boolean;
@@ -311,7 +314,7 @@ const CallRow = memo(function CallRow({
       {!last ? <View style={{position: 'absolute', left: 72, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: t.line}} /> : null}
     </View>
   );
-});
+}
 
 /** Long-press menu: a preview of the call and everything you can do with it. */
 function CallMenu({
