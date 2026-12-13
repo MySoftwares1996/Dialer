@@ -101,33 +101,47 @@ const Elapsed = memo(function Elapsed({since, style}: {since: number; style?: ob
   return <Text style={[{color: W, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums']}, style]}>{formatElapsed(elapsedSec(since, now))}</Text>;
 });
 
-/** Animated voice bars shown during a call. They move while the call is live and flatten when muted. */
-const BARS = 34;
+/**
+ * The voice display: a glass pill with mirrored rounded bars that glide from cyan to violet. The bars move
+ * while the call is live and settle flat when muted. (Android does not let an app read call audio, so the
+ * motion is a design, not a measurement of the voice.)
+ */
+const BARS = 29;
+const STEPS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+function mix(a: number[], b: number[], k: number) {
+  return a.map((x, i) => Math.round(x + (b[i] - x) * k));
+}
 function Waves({live}: {live: boolean}) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!live) return;
-    const loop = Animated.loop(Animated.timing(v, {toValue: 1, duration: 1600, easing: Easing.linear, useNativeDriver: true}));
+    const loop = Animated.loop(Animated.timing(v, {toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true}));
     loop.start();
     return () => {
       loop.stop();
       v.setValue(0);
     };
   }, [live, v]);
-  const steps = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
+  const from = [90, 220, 250];
+  const to = [190, 100, 245];
   return (
-    <View style={{height: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 24}} pointerEvents="none">
+    <Glass radius={30} style={{alignSelf: 'center', height: 84, paddingHorizontal: 22, marginTop: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center'}} pointerEvents="none">
       {Array.from({length: BARS}, (_, i) => {
-        const base = 0.22 + 0.78 * Math.abs(Math.sin(i * 0.55)) * (1 - Math.abs(i - BARS / 2) / (BARS * 0.75));
-        const out = steps.map(x => (live ? Math.max(0.12, base * (0.45 + 0.55 * Math.abs(Math.sin(Math.PI * (x * 2 + i / 7))))) : 0.12));
+        const mid = (BARS - 1) / 2;
+        const envelope = 1 - Math.pow(Math.abs(i - mid) / (mid + 1), 1.6); // tall in the middle, short at the edges
+        const out = STEPS.map(x => (live ? Math.max(0.1, envelope * (0.35 + 0.65 * Math.abs(Math.sin(Math.PI * (x * 2 + i / 5))))) : 0.1));
+        const [r, g, bl] = mix(from, to, i / (BARS - 1));
         return (
           <Animated.View
             key={i}
-            style={{width: 4, height: 68, borderRadius: 2, backgroundColor: i % 5 === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(150,190,255,0.8)', transform: [{scaleY: v.interpolate({inputRange: steps, outputRange: out})}]}}
+            style={{
+              width: 4, height: 60, marginHorizontal: 2.2, borderRadius: 2, backgroundColor: `rgb(${r},${g},${bl})`,
+              transform: [{scaleY: v.interpolate({inputRange: STEPS, outputRange: out})}],
+            }}
           />
         );
       })}
-    </View>
+    </Glass>
   );
 }
 

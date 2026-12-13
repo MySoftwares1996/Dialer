@@ -34,6 +34,9 @@ object AppPrefs {
     /** Ring silently for callers who are not saved contacts. */
     fun silenceUnknown(ctx: Context) = p(ctx).getBoolean("silence_unknown", false)
 
+    /** Start calls on the phone's earpiece even when a Bluetooth device is connected. */
+    fun preferEarpiece(ctx: Context) = p(ctx).getBoolean("prefer_earpiece", false)
+
     /** Dial-pad feedback. */
     fun dialTones(ctx: Context) = p(ctx).getBoolean("dial_tones", true)
     fun setDialTones(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("dial_tones", v).apply()

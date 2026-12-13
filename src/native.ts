@@ -137,6 +137,7 @@ export const Native = {
   shareText: (t: string) => N.shareText(t) as Promise<boolean>,
   shareCsv: (csv: string) => N.shareCsv(csv) as Promise<boolean>,
   openSoundSettings: () => N.openSoundSettings() as Promise<boolean>,
+  openSystemScreen: (kind: 'mobile' | 'bluetooth' | 'sound' | 'wireless') => N.openSystemScreen(kind) as Promise<boolean>,
   openAppSettings: () => N.openAppSettings() as Promise<boolean>,
   openUrl: (u: string) => N.openUrl(u) as Promise<boolean>,
   playTone: (d: string) => N.playTone(d) as Promise<boolean>,

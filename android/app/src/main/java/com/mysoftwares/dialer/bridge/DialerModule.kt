@@ -376,6 +376,19 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     }
 
     @ReactMethod fun openSoundSettings(promise: Promise) = sync(promise) { start(Intent(Settings.ACTION_SOUND_SETTINGS)); true }
+    /** Opens one of a fixed set of system screens that affect call quality. */
+    @ReactMethod fun openSystemScreen(kind: String, promise: Promise) = sync(promise) {
+        val action = when (kind) {
+            "mobile" -> Settings.ACTION_NETWORK_OPERATOR_SETTINGS
+            "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
+            "sound" -> Settings.ACTION_SOUND_SETTINGS
+            "wireless" -> Settings.ACTION_WIRELESS_SETTINGS
+            else -> return@sync false
+        }
+        start(Intent(action))
+        true
+    }
+
     @ReactMethod fun openAppSettings(promise: Promise) = sync(promise) {
         start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${rc.packageName}"))); true
     }

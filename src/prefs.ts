@@ -14,6 +14,7 @@ export const PREF_DEFAULTS = {
   flip_silence: false,
   keep_screen: false,
   block_spam: true,
+  prefer_earpiece: false,
   community_spam: true,
   silence_unknown: false,
   big_buttons: false,

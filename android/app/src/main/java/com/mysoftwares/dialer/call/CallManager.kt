@@ -137,8 +137,21 @@ object CallManager {
         refresh()
     }
 
+    private var routeSettled = false
+
     fun updateAudio(state: CallAudioState?) {
         _audio.value = state
+        if (state != null && !routeSettled) {
+            routeSettled = true
+            // Bluetooth carries calls in low-quality mono: if the user prefers the phone, switch once per call.
+            val ctx = service
+            if (ctx != null && state.route == CallAudioState.ROUTE_BLUETOOTH && com.mysoftwares.dialer.data.AppPrefs.preferEarpiece(ctx) &&
+                state.supportedRouteMask and CallAudioState.ROUTE_EARPIECE != 0
+            ) {
+                com.mysoftwares.dialer.diag.AppLog.log("audio", "preferring earpiece over bluetooth")
+                service?.setAudioRoute(CallAudioState.ROUTE_EARPIECE)
+            }
+        }
         if (state != null) {
             com.mysoftwares.dialer.diag.AppLog.log(
                 "audio",
@@ -216,7 +229,10 @@ object CallManager {
                 },
             )
         }
-        if (topLevel().none(::isLive)) CallRecorder.stop()
+        if (topLevel().none(::isLive)) {
+            CallRecorder.stop()
+            routeSettled = false
+        }
         service?.let { RingExtras.update(it, p?.state == Call.STATE_RINGING) }
         service?.let { CallNotifier.update(it) }
     }

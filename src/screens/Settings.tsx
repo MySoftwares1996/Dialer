@@ -17,9 +17,10 @@ import {useData} from '../data';
 import {RecordingsCard} from './RecordingsCard';
 import {BlockedScreen} from './Blocked';
 
-export type SettingsPage = 'calls' | 'recordings' | 'blocked' | 'updates' | 'display' | 'about';
+export type SettingsPage = 'calls' | 'voice' | 'recordings' | 'blocked' | 'updates' | 'display' | 'about';
 export const PAGE_TITLES: Record<SettingsPage, string> = {
   calls: 'Calls',
+  voice: 'Voice Clarity',
   recordings: 'Recordings',
   blocked: 'Blocked Numbers',
   updates: 'Software Update',
@@ -55,6 +56,8 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
   switch (page) {
     case 'calls':
       return <CallsPage />;
+    case 'voice':
+      return <VoicePage />;
     case 'recordings':
       return <RecordingsPage />;
     case 'blocked':
@@ -86,6 +89,7 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
       ) : null}
       <Group>
         <Cell icon="phoneFill" color={t.green} title="Calls" value={counts.sim ?? undefined} chevron onPress={() => onPage('calls')} />
+        <Cell icon="speaker" color={t.teal} title="Voice Clarity" chevron onPress={() => onPage('voice')} />
         <Cell icon="record" color={t.red} title="Recordings" value={counts.rec > 0 ? String(counts.rec) : undefined} chevron onPress={() => onPage('recordings')} />
         <Cell icon="block" color={t.indigo} title="Blocked Numbers" value={counts.blocked > 0 ? String(counts.blocked) : undefined} chevron onPress={() => onPage('blocked')} />
       </Group>
@@ -93,6 +97,34 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
         <Cell icon="sun" color={t.orange} title="Display & Sounds" chevron onPress={() => onPage('display')} />
         <Cell icon="download" color={t.teal} title="Software Update" chevron onPress={() => onPage('updates')} />
         <Cell icon="info" color={t.gray} title="About" chevron onPress={() => onPage('about')} />
+      </Group>
+    </ScrollView>
+  );
+}
+
+function VoicePage() {
+  const t = useTheme();
+  const {get, set} = usePrefs();
+  const tip = (title: string, body: string) => (
+    <View style={{paddingHorizontal: 16, paddingVertical: 12}}>
+      <Text style={{color: t.text, fontSize: 15.5, fontWeight: '600'}}>{title}</Text>
+      <Text style={{color: t.sub, fontSize: 13.5, lineHeight: 19, marginTop: 3}}>{body}</Text>
+    </View>
+  );
+  return (
+    <ScrollView contentContainerStyle={scroll}>
+      <Group footer="Bluetooth carries calls as low-quality mono, which sounds thin and muffled. With this on, a call starts on the phone's earpiece even when a Bluetooth device is connected. You can still switch to Bluetooth from the call screen.">
+        <Toggle label="Prefer Phone Over Bluetooth" value={get('prefer_earpiece')} onChange={v => set('prefer_earpiece', v)} />
+      </Group>
+      <Group header="Phone settings that improve voice" footer="Android and the network decide how the other person sounds. These open the phone's own settings.">
+        <Cell icon="globe" color={t.green} title="Mobile Network (VoLTE, Wi-Fi Calling)" chevron onPress={() => Native.openSystemScreen('mobile')} />
+        <Cell icon="speaker" color={t.orange} title="Sound & Call Noise Reduction" chevron onPress={() => Native.openSystemScreen('sound')} />
+        <Cell icon="bluetooth" color={t.primary} title="Bluetooth Devices" chevron onPress={() => Native.openSystemScreen('bluetooth')} />
+      </Group>
+      <Group header="Tips">
+        {tip('Turn on HD voice and VoLTE', 'In Mobile Network, enable VoLTE / HD Voice (and Wi-Fi Calling at home). Calls on 3G or weak signal sound robotic.')}
+        {tip('Use the earpiece in quiet places', 'Speaker mode picks up echo. Tap Speaker or Audio on the call screen to see which output is active.')}
+        {tip('Check the log after a bad call', 'Settings › About › Diagnostics shows which audio output each call used.')}
       </Group>
     </ScrollView>
   );
