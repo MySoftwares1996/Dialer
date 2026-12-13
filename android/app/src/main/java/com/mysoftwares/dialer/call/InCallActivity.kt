@@ -21,6 +21,17 @@ import kotlinx.coroutines.launch
  * and the "Answer" notification action.
  */
 class InCallActivity : ReactActivity() {
+
+    override fun onResume() {
+        super.onResume()
+        com.mysoftwares.dialer.diag.StallWatch.start()
+    }
+
+    override fun onPause() {
+        com.mysoftwares.dialer.diag.StallWatch.stop()
+        super.onPause()
+    }
+
     private var proximity: PowerManager.WakeLock? = null
     private var tts: TextToSpeech? = null
     private var spokenFor: String? = null

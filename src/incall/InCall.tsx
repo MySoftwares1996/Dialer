@@ -106,12 +106,12 @@ const Elapsed = memo(function Elapsed({since, style}: {since: number; style?: ob
  * while the call is live and settle flat when muted. (Android does not let an app read call audio, so the
  * motion is a design, not a measurement of the voice.)
  */
-const BARS = 29;
+const BARS = 35;
 const STEPS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 function mix(a: number[], b: number[], k: number) {
   return a.map((x, i) => Math.round(x + (b[i] - x) * k));
 }
-function Waves({live}: {live: boolean}) {
+function Waves({live, big}: {live: boolean; big?: boolean}) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!live) return;
@@ -125,7 +125,7 @@ function Waves({live}: {live: boolean}) {
   const from = [90, 220, 250];
   const to = [190, 100, 245];
   return (
-    <Glass radius={30} style={{alignSelf: 'center', height: 84, paddingHorizontal: 22, marginTop: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center'}} pointerEvents="none">
+    <Glass radius={30} style={{alignSelf: 'center', width: big ? '90%' : undefined, height: big ? 150 : 84, paddingHorizontal: 22, marginTop: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center'}} pointerEvents="none">
       {Array.from({length: BARS}, (_, i) => {
         const mid = (BARS - 1) / 2;
         const envelope = 1 - Math.pow(Math.abs(i - mid) / (mid + 1), 1.6); // tall in the middle, short at the edges
@@ -135,7 +135,7 @@ function Waves({live}: {live: boolean}) {
           <Animated.View
             key={i}
             style={{
-              width: 4, height: 60, marginHorizontal: 2.2, borderRadius: 2, backgroundColor: `rgb(${r},${g},${bl})`,
+              width: 4, height: big ? 126 : 60, marginHorizontal: 2.2, borderRadius: 2, backgroundColor: `rgb(${r},${g},${bl})`,
               transform: [{scaleY: v.interpolate({inputRange: STEPS, outputRange: out})}],
             }}
           />
@@ -460,9 +460,26 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       </View>
     );
 
+  const recStart = useRef(Date.now());
+  useEffect(() => {
+    if (recording) recStart.current = Date.now();
+  }, [recording]);
+
+  // Buttons answer at once; the phone's confirmation (which can take a moment) replaces the guess.
+  const [optSpeaker, setOptSpeaker] = useState<boolean | null>(null);
+  const [optMuted, setOptMuted] = useState<boolean | null>(null);
+  useEffect(() => setOptSpeaker(null), [audioRoute]);
+  useEffect(() => setOptMuted(null), [muted]);
+  const speakerOn = optSpeaker ?? audioRoute === ROUTE.SPEAKER;
+  const mutedOn = optMuted ?? muted;
   const speaker = () => {
-    if (hasExtraRoutes) setRoutes(true);
-    else Native.setRoute(audioRoute === ROUTE.SPEAKER ? ROUTE.EARPIECE : ROUTE.SPEAKER).catch(() => {});
+    if (hasExtraRoutes) return setRoutes(true);
+    setOptSpeaker(!speakerOn);
+    Native.setRoute(speakerOn ? ROUTE.EARPIECE : ROUTE.SPEAKER).catch(() => setOptSpeaker(null));
+  };
+  const toggleMute = () => {
+    setOptMuted(!mutedOn);
+    Native.setMuted(!mutedOn).catch(() => setOptMuted(null));
   };
   const startRec = async () => {
     if (!(await Native.hasPermission(P.RECORD_AUDIO)) && !(await ask(P.RECORD_AUDIO))) {
@@ -484,21 +501,37 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       <RoundBtn icon={icon} label={label} size={size} tone="dark" active={opts.on} disabled={opts.disabled} captionColor={W} onPress={onPress} />
     </View>
   );
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const noteKey = useRef(`note:${isBlankNumber(ui.number) ? 'private' : ui.number}:${Date.now()}`).current;
+  const saveNote = () => {
+    if (noteText.trim()) Native.setString(noteKey, noteText.trim().slice(0, 500)).catch(() => {});
+  };
   const controls = (
     <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', maxWidth: (size + 30) * 3}}>
-      {btn(muted ? 'micOff' : 'mic', 'Mute', () => Native.setMuted(!muted).catch(() => {}), {on: muted})}
+      {btn(routeIcon(audioRoute), hasExtraRoutes ? 'Audio' : 'Speaker', speaker, {on: speakerOn})}
+      {btn(mutedOn ? 'micOff' : 'mic', 'Mute', toggleMute, {on: mutedOn})}
       {btn('keypad', 'Keypad', () => setPad(true))}
-      {btn(routeIcon(audioRoute), hasExtraRoutes ? 'Audio' : 'Speaker', speaker, {on: audioRoute === ROUTE.SPEAKER})}
-      {btn('plus', 'Add Call', () => Native.openKeypad().catch(() => {}), {disabled: !active})}
+      {btn('plus', 'Add call', () => Native.openKeypad().catch(() => {}), {disabled: !active})}
       {ui.canMerge
         ? btn('merge', 'Merge', () => Native.merge().catch(() => {}))
         : ui.callCount > 1
           ? btn('swap', 'Swap', () => Native.swap().catch(() => {}))
           : btn('pause', ui.state === CALL_STATE.HOLDING ? 'Resume' : 'Hold', () => Native.toggleHold().catch(() => {}), {on: ui.state === CALL_STATE.HOLDING, disabled: !ui.canHold})}
-      {ui.isConference
-        ? btn('people', 'People', () => setPeople(true))
-        : btn('record', recording ? 'Stop' : 'Record', record, {on: recording, disabled: !active})}
+      {ui.isConference ? btn('people', 'People', () => setPeople(true)) : btn('note', 'Notes', () => setNoteOpen(true))}
     </View>
+  );
+  const recordPill = (
+    <Tap onPress={record} disabled={!active} accessibilityRole="button" accessibilityLabel={recording ? 'Stop recording' : 'Record this call'} style={{opacity: active ? 1 : 0.4}}>
+      <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: recording ? 'rgba(255,59,48,0.25)' : 'rgba(255,255,255,0.12)', borderRadius: 16, height: 32, paddingHorizontal: 14}}>
+        <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: DARK.red, marginRight: 8}} />
+        {recording ? (
+          <Text style={{color: W, fontSize: 13.5, fontWeight: '600'}}>Recording · <Elapsed since={recStart.current} style={{fontSize: 13.5}} /></Text>
+        ) : (
+          <Text style={{color: W, fontSize: 13.5, fontWeight: '600'}}>Record</Text>
+        )}
+      </View>
+    </Tap>
   );
 
   const keySize = size + 2;
@@ -529,22 +562,41 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   );
   const end = <RoundBtn icon="endFill" label="End" tone="red" glow caption={false} size={size + 4} iconColor={W} onPress={() => endCall()} />;
 
+  const compact = !pad && !landscape;
+  const title = ui.isConference ? 'Conference Call' : ui.name ?? (isBlankNumber(ui.number) ? 'Private Number' : formatNumber(ui.number));
   return (
     <View style={{flex: 1, flexDirection: landscape ? 'row' : 'column', justifyContent: 'space-between'}}>
       <View style={{flex: landscape ? 1 : undefined}}>
-        <Caller ui={ui} line={line} digits={pad ? digits : undefined} />
+        {compact ? (
+          <View style={{paddingHorizontal: 22, paddingTop: 14}}>
+            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+              <Glass radius={30} style={{width: 60, height: 60, alignItems: 'center', justifyContent: 'center'}}>
+                {ui.isConference || !ui.name ? <Icon name={ui.isConference ? 'people' : 'person'} size={28} color={W} /> : <Text style={{color: W, fontSize: 24, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>}
+              </Glass>
+              <View style={{flex: 1, marginLeft: 14}}>
+                <Text style={{color: W, fontSize: 32, fontWeight: '800', letterSpacing: -1}} numberOfLines={1} adjustsFontSizeToFit>{title}</Text>
+                {ui.name && !isBlankNumber(ui.number) && !ui.isConference ? <Text style={{color: DIM, fontSize: 14.5}}>{formatNumber(ui.number)}</Text> : null}
+              </View>
+            </View>
+            <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12}}>{line}</View>
+            {ui.heldLabel ? <Text style={{color: '#FFD54A', fontSize: 14, fontWeight: '600', marginTop: 8}}>{`On hold · ${ui.heldLabel}`}</Text> : null}
+          </View>
+        ) : (
+          <Caller ui={ui} line={line} digits={pad ? digits : undefined} />
+        )}
       </View>
-      <View style={{alignItems: 'center', paddingBottom: 40, flex: landscape ? 1 : undefined, justifyContent: 'center'}}>
+      {compact ? (
+        <View style={{flex: 1, justifyContent: 'center'}}>
+          <Waves live={!mutedOn} big />
+        </View>
+      ) : null}
+      <View style={{alignItems: 'center', paddingBottom: 30, flex: landscape ? 1 : undefined, justifyContent: 'center'}}>
         {pad ? keypad : (
           <>
-            <Waves live={!muted} />
-            <Glass radius={34} style={{paddingVertical: 10, paddingHorizontal: 8, marginTop: 10, marginBottom: 22, alignItems: 'center'}}>
-              {recording ? (
-                <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 2}}>
-                  <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: DARK.red, marginRight: 7}} />
-                  <Text style={{color: W, fontSize: 13.5, fontWeight: '600'}}>Recording</Text>
-                </View>
-              ) : null}
+            {landscape ? <Waves live={!mutedOn} /> : null}
+            <Glass radius={34} style={{paddingVertical: 12, paddingHorizontal: 8, marginTop: 10, marginBottom: 18, alignItems: 'center'}}>
+              <View style={{width: 38, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)', marginBottom: 10}} />
+              {recordPill}
               {controls}
             </Glass>
           </>
@@ -564,6 +616,19 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
           end
         )}
       </View>
+
+      <Sheet visible={noteOpen} onClose={() => { saveNote(); setNoteOpen(false); }} title="Call note" scroll={false}>
+        <TextInput
+          value={noteText}
+          onChangeText={setNoteText}
+          placeholder="Write a note about this call…"
+          placeholderTextColor={DIM}
+          multiline
+          maxLength={500}
+          autoFocus
+          style={{color: W, fontSize: 16, minHeight: 110, textAlignVertical: 'top', padding: 16}}
+        />
+      </Sheet>
 
       <ActionSheet
         visible={routes}

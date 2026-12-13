@@ -16,6 +16,21 @@ interface DialCtx {
 const Ctx = createContext<DialCtx>({call: () => {}, voicemail: () => {}});
 export const useDial = () => useContext(Ctx);
 
+// The SIM list rarely changes, so it is read ahead of time: a tap on a number must not wait for the phone's
+// subscription database (that wait was a visible delay before every call).
+let simsCache: Sim[] | null = null;
+let simsLoading: Promise<Sim[]> | null = null;
+function refreshSims(): Promise<Sim[]> {
+  simsLoading ??= Native.sims()
+    .then(list => (simsCache = list))
+    .catch(() => simsCache ?? [])
+    .finally(() => {
+      simsLoading = null;
+    });
+  return simsLoading;
+}
+refreshSims();
+
 /** Placing calls: on dual-SIM phones asks which SIM unless a default is saved (never for emergency numbers). */
 export function DialProvider({children}: {children: React.ReactNode}) {
   const t = useTheme();
@@ -25,8 +40,13 @@ export function DialProvider({children}: {children: React.ReactNode}) {
   const call = useCallback(async (number: string) => {
     if (!number.trim()) return;
     try {
-      const sims = await Native.sims();
-      if (sims.length < 2 || (await Native.isEmergency(number))) {
+      const sims = simsCache ?? (await refreshSims());
+      refreshSims(); // keep the copy fresh for the next call
+      if (sims.length < 2) {
+        await Native.placeCall(number, null);
+        return;
+      }
+      if (await Native.isEmergency(number)) {
         await Native.placeCall(number, null);
         return;
       }

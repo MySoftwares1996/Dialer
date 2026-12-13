@@ -10,6 +10,17 @@ import com.mysoftwares.dialer.bridge.BridgeEvents
 
 class MainActivity : ReactActivity() {
 
+    override fun onResume() {
+        super.onResume()
+        com.mysoftwares.dialer.diag.StallWatch.start()
+    }
+
+    override fun onPause() {
+        com.mysoftwares.dialer.diag.StallWatch.stop()
+        super.onPause()
+    }
+
+
     override fun getMainComponentName(): String = "Dialer"
 
     override fun createReactActivityDelegate(): ReactActivityDelegate =
