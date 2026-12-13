@@ -181,7 +181,7 @@ function Caller({ui, line, digits, ringing}: {ui: CallUi; line: React.ReactNode;
   if (ringing && !compact) {
     return (
       <View style={{paddingTop: 30, paddingHorizontal: 26}}>
-        <View style={{flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8}}>{line}</View>
+        <View style={{flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: -6}}>{line}</View>
         <Text style={{color: W, fontSize: 50, fontWeight: '800', letterSpacing: -1.6, marginTop: 14}} numberOfLines={2} adjustsFontSizeToFit>{title}</Text>
         {ui.name && !priv && !ui.isConference ? <Text style={{color: DIM, fontSize: 16, marginTop: 4}}>{formatNumber(ui.number)}</Text> : null}
         <View style={{alignSelf: 'center', width: pic, height: pic, alignItems: 'center', justifyContent: 'center', marginTop: 64}}>
@@ -470,6 +470,17 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   const [optMuted, setOptMuted] = useState<boolean | null>(null);
   useEffect(() => setOptSpeaker(null), [audioRoute]);
   useEffect(() => setOptMuted(null), [muted]);
+  // If the phone refuses a change (nothing arrives), show the real state again after a moment.
+  useEffect(() => {
+    if (optSpeaker === null) return;
+    const id = setTimeout(() => setOptSpeaker(null), 1800);
+    return () => clearTimeout(id);
+  }, [optSpeaker]);
+  useEffect(() => {
+    if (optMuted === null) return;
+    const id = setTimeout(() => setOptMuted(null), 1800);
+    return () => clearTimeout(id);
+  }, [optMuted]);
   const speakerOn = optSpeaker ?? audioRoute === ROUTE.SPEAKER;
   const mutedOn = optMuted ?? muted;
   const speaker = () => {
@@ -504,9 +515,12 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState('');
   const noteKey = useRef(`note:${isBlankNumber(ui.number) ? 'private' : ui.number}:${Date.now()}`).current;
+  const noteRef = useRef('');
+  noteRef.current = noteText;
   const saveNote = () => {
-    if (noteText.trim()) Native.setString(noteKey, noteText.trim().slice(0, 500)).catch(() => {});
+    if (noteRef.current.trim()) Native.setString(noteKey, noteRef.current.trim().slice(0, 500)).catch(() => {});
   };
+  useEffect(() => saveNote, []); // eslint-disable-line react-hooks/exhaustive-deps -- saves what was typed if the call ends first
   const controls = (
     <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', maxWidth: (size + 30) * 3}}>
       {btn(routeIcon(audioRoute), hasExtraRoutes ? 'Audio' : 'Speaker', speaker, {on: speakerOn})}
