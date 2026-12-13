@@ -4,5 +4,5 @@ export const LIST_PERF = {
   maxToRenderPerBatch: 12,
   updateCellsBatchingPeriod: 30,
   windowSize: 9,
-  removeClippedSubviews: true,
+  removeClippedSubviews: false, // detaching rows leaves blank gaps (and missing headers) with swipe rows
 } as const;
