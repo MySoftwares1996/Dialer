@@ -19,7 +19,7 @@ class GlassBlurManager : ViewGroupManager<GlassBlurView>() {
     fun setOverlayColor(view: GlassBlurView, color: Int) = view.setTint(color)
 
     @ReactProp(name = "borderRadius", defaultFloat = 0f)
-    fun setBorderRadius(view: GlassBlurView, radius: Float) = view.setCornerRadius(PixelUtil.toPixelFromDIP(radius))
+    override fun setBorderRadius(view: GlassBlurView, radius: Float) = view.setCornerRadius(PixelUtil.toPixelFromDIP(radius))
 
     // A background colour would be painted over the blur, so it is only used when there is no blur.
     override fun setBackgroundColor(view: GlassBlurView, backgroundColor: Int) = view.setBase(backgroundColor)

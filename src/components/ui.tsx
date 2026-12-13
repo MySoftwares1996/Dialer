@@ -199,17 +199,6 @@ export function Row({
   );
 }
 
-/** Small uppercase section caption. */
-export function Section({title, right, style}: {title: string; right?: React.ReactNode; style?: StyleProp<ViewStyle>}) {
-  const t = useTheme();
-  return (
-    <View style={[{flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 7}, style]}>
-      <Text style={{flex: 1, color: t.sub, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.6}}>{title.toUpperCase()}</Text>
-      {right}
-    </View>
-  );
-}
-
 export function Empty({icon = 'sparkle', title, text, action}: {icon?: IconName; title: string; text?: string; action?: React.ReactNode}) {
   const t = useTheme();
   return (
@@ -245,7 +234,7 @@ export function Group({children, header, footer, style, inset = 16}: {children: 
 }
 
 /** Coloured rounded icon tile used in settings rows. */
-export function IconTile({icon, color, size = 30}: {icon: IconName; color: string; size?: number}) {
+function IconTile({icon, color, size = 30}: {icon: IconName; color: string; size?: number}) {
   return (
     <View style={{width: size, height: size, borderRadius: size * 0.28, overflow: 'hidden', alignItems: 'center', justifyContent: 'center'}}>
       <View style={[StyleSheet.absoluteFill, {backgroundColor: color}]} />
@@ -281,11 +270,6 @@ export function Cell({
       {chevron ? <Icon name="chevron" size={17} color={t.faint} strokeWidth={2.4} /> : null}
     </Pressable>
   );
-}
-
-export function Muted({children, style}: {children: React.ReactNode; style?: StyleProp<TextStyle>}) {
-  const t = useTheme();
-  return <Text style={[{color: t.sub, fontSize: 13.5, lineHeight: 19}, style]}>{children}</Text>;
 }
 
 /** Icon button; `glass` gives it the round glass background used in headers. */
@@ -378,18 +362,6 @@ export function LargeTitle({title, right, sub}: {title: string; right?: React.Re
       </View>
       <View style={{flexDirection: 'row', alignItems: 'center', marginBottom: 2}}>{right}</View>
     </View>
-  );
-}
-
-/** Small glass capsule with an icon and text (status chips). */
-export function Pill({icon, text, color, dot, style}: {icon?: IconName; text: string; color?: string; dot?: string; style?: StyleProp<ViewStyle>}) {
-  const t = useTheme();
-  return (
-    <Glass radius={16} style={[{height: 32, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', alignSelf: 'center'}, style]}>
-      {dot ? <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: dot, marginRight: 7}} /> : null}
-      {icon ? <Icon name={icon} size={15} color={color ?? t.text} /> : null}
-      <Text style={{color: color ?? t.text, fontSize: 13.5, fontWeight: '600', marginLeft: icon ? 6 : 0, fontVariant: ['tabular-nums']}} numberOfLines={1}>{text}</Text>
-    </Glass>
   );
 }
 

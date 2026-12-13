@@ -32,7 +32,6 @@
     <string name="call_failed">Unable to place call</string>
     <string name="update_failed">Update failed</string>
     <string name="conference_call">Conference call</string>
-    <string name="unknown_caller">Unknown</string>
     <string name="sim">SIM</string>
     <string name="device_storage">Phone</string>
     <string name="action_message">Message</string>
