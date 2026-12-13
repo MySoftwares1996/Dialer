@@ -5,6 +5,8 @@ import android.content.Context
 import android.telephony.SmsManager
 import android.util.Log
 import android.widget.Toast
+import android.os.Handler
+import android.os.Looper
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.DisconnectCause
@@ -202,9 +204,26 @@ object CallManager {
 
     fun answer() { primary()?.answer(VideoProfile.STATE_AUDIO_ONLY) }
 
+    /**
+     * Ends the call on screen. If Telecom has not moved it towards disconnected a moment later (some phones
+     * drop the first request while a call is still connecting), it is asked once more, so one tap is enough.
+     */
     fun hangUp() {
-        val c = primary() ?: return
-        if (c.state == Call.STATE_RINGING) c.reject(false, null) else c.disconnect()
+        val c = primary()
+        if (c == null) {
+            // Nothing is on screen as primary: end whatever is still live rather than doing nothing.
+            calls.filter(::isLive).forEach { runCatching { it.disconnect() } }
+            return
+        }
+        end(c)
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (c in calls && isLive(c)) end(c)
+        }, 1200)
+    }
+
+    private fun end(c: Call) {
+        runCatching { if (c.state == Call.STATE_RINGING) c.reject(false, null) else c.disconnect() }
+            .onFailure { Log.w(TAG, "end call failed", it) }
     }
 
     /**
