@@ -1,11 +1,11 @@
 import React, {memo, useEffect, useRef, useState} from 'react';
-import {Animated, BackHandler, Easing, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions} from 'react-native';
+import {Animated, BackHandler, Easing, ScrollView, StatusBar, Text, TextInput, View, useWindowDimensions} from 'react-native';
 import {Gesture, GestureDetector, GestureHandlerRootView} from 'react-native-gesture-handler';
 import {useCallState} from '../calls';
 import {CALL_STATE, CallUi, EndedCall, Native, ROUTE, quiet} from '../native';
 import {P, ask} from '../permissions';
 import {getPref, loadPrefs, setPref} from '../prefs';
-import {DARK, ForcedTheme, meshFor} from '../theme';
+import {ForcedTheme, LIGHT} from '../theme';
 import {toast} from '../toast';
 import {elapsedSec, formatDuration, formatElapsed} from '../logic/format';
 import {formatNumber, isBlankNumber} from '../logic/dial';
@@ -15,19 +15,21 @@ import {initialsOf} from '../logic/contactForm';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
 import {topInset} from '../components/insets';
-import {ActionSheet, Confirm, Glass, Grad, Poster, RoundBtn, Sheet, useLoop} from '../components/ui';
+import {ActionSheet, Confirm, Glass, Grad, RoundBtn, Sheet, useLoop} from '../components/ui';
 import {ContactUIProvider, useContactUI} from '../contacts/ContactUI';
 
 const QUICK_REPLIES = ["Can't talk now. I'll call you back.", "I'm on my way.", "I'm in a meeting.", 'Call me later?'];
-const W = '#FFFFFF';
-const DIM = 'rgba(255,255,255,0.72)';
+// The call screen is white: INK for text on it, ON for icons that sit on coloured buttons.
+const ON = '#FFFFFF';
+const INK = '#14141A';
+const DIM = 'rgba(20,20,26,0.62)';
 const KEY_LETTERS: Record<string, string> = {'1': '', '2': 'ABC', '3': 'DEF', '4': 'GHI', '5': 'JKL', '6': 'MNO', '7': 'PQRS', '8': 'TUV', '9': 'WXYZ', '*': '', '0': '+', '#': ''};
 
 /** The full-screen call UI hosted by InCallActivity (always dark, works over the lock screen). */
 export default function InCallRoot() {
   return (
     <GestureHandlerRootView style={{flex: 1}}>
-      <ForcedTheme.Provider value={DARK}>
+      <ForcedTheme.Provider value={LIGHT}>
         <ContactUIProvider pages={false}>
           <CallScreen />
         </ContactUIProvider>
@@ -60,13 +62,9 @@ function CallScreen() {
     }
   }, [ui, ended]);
 
-  const seed = ui ? (ui.isConference ? 'Conference' : ui.name ?? ui.number) : ended ? ended.name ?? ended.number : 'Call';
   return (
-    <View style={{flex: 1, backgroundColor: DARK.bg}}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-      <Poster colors={meshFor(seed)} shade={0.55} style={StyleSheet.absoluteFill}>
-        <View style={[StyleSheet.absoluteFill, {backgroundColor: 'rgba(0,0,0,0.22)'}]} />
-      </Poster>
+    <View style={{flex: 1, backgroundColor: '#FFFFFF'}}>
+      <StatusBar translucent backgroundColor="transparent" barStyle="dark-content" />
       <View style={{flex: 1, paddingTop: topInset()}}>
         {ui ? (
           ui.state === CALL_STATE.RINGING ? (
@@ -98,7 +96,7 @@ const Elapsed = memo(function Elapsed({since, style}: {since: number; style?: ob
     tick();
     return () => clearTimeout(id);
   }, [since]);
-  return <Text style={[{color: W, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums']}, style]}>{formatElapsed(elapsedSec(since, now))}</Text>;
+  return <Text style={[{color: INK, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums']}, style]}>{formatElapsed(elapsedSec(since, now))}</Text>;
 });
 
 /**
@@ -158,7 +156,7 @@ function Pulse({size}: {size: number}) {
     <Animated.View
       pointerEvents="none"
       style={{
-        position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)',
+        position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: 'rgba(20,20,26,0.25)',
         opacity: v.interpolate({inputRange: [0, 1], outputRange: [0.7, 0]}),
         transform: [{scale: v.interpolate({inputRange: [0, 1], outputRange: [1, 1.9]})}],
       }}
@@ -182,15 +180,15 @@ function Caller({ui, line, digits, ringing}: {ui: CallUi; line: React.ReactNode;
     return (
       <View style={{paddingTop: 30, paddingHorizontal: 26}}>
         <View style={{flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: -6}}>{line}</View>
-        <Text style={{color: W, fontSize: 50, fontWeight: '800', letterSpacing: -1.6, marginTop: 14}} numberOfLines={2} adjustsFontSizeToFit>{title}</Text>
+        <Text style={{color: INK, fontSize: 50, fontWeight: '800', letterSpacing: -1.6, marginTop: 14}} numberOfLines={2} adjustsFontSizeToFit>{title}</Text>
         {ui.name && !priv && !ui.isConference ? <Text style={{color: DIM, fontSize: 16, marginTop: 4}}>{formatNumber(ui.number)}</Text> : null}
         <View style={{alignSelf: 'center', width: pic, height: pic, alignItems: 'center', justifyContent: 'center', marginTop: 64}}>
           <Pulse size={pic} />
           <Glass radius={pic / 2} style={{width: pic, height: pic, alignItems: 'center', justifyContent: 'center'}}>
             {ui.isConference || !ui.name ? (
-              <Icon name={ui.isConference ? 'people' : 'person'} size={52} color={W} />
+              <Icon name={ui.isConference ? 'people' : 'person'} size={52} color={INK} />
             ) : (
-              <Text style={{color: W, fontSize: 44, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>
+              <Text style={{color: INK, fontSize: 44, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>
             )}
           </Glass>
         </View>
@@ -204,17 +202,17 @@ function Caller({ui, line, digits, ringing}: {ui: CallUi; line: React.ReactNode;
           {ringing ? <Pulse size={pic} /> : null}
           <Glass radius={pic / 2} style={{width: pic, height: pic, alignItems: 'center', justifyContent: 'center'}}>
             {ui.isConference || !ui.name ? (
-              <Icon name={ui.isConference ? 'people' : 'person'} size={52} color={W} />
+              <Icon name={ui.isConference ? 'people' : 'person'} size={52} color={INK} />
             ) : (
-              <Text style={{color: W, fontSize: 44, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>
+              <Text style={{color: INK, fontSize: 44, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>
             )}
           </Glass>
         </View>
       )}
       {digits ? (
-        <Text style={{color: W, fontSize: 36, fontWeight: '500', textAlign: 'center', letterSpacing: 1}} numberOfLines={1} ellipsizeMode="head" accessibilityLabel={`Typed ${digits}`}>{digits}</Text>
+        <Text style={{color: INK, fontSize: 36, fontWeight: '500', textAlign: 'center', letterSpacing: 1}} numberOfLines={1} ellipsizeMode="head" accessibilityLabel={`Typed ${digits}`}>{digits}</Text>
       ) : (
-        <Text style={{color: W, fontSize: 34, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center'}} numberOfLines={2} adjustsFontSizeToFit>{title}</Text>
+        <Text style={{color: INK, fontSize: 34, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center'}} numberOfLines={2} adjustsFontSizeToFit>{title}</Text>
       )}
       {ui.name && !priv && !digits && !ui.isConference ? <Text style={{color: DIM, fontSize: 16, marginTop: 4}}>{formatNumber(ui.number)}</Text> : null}
       <View style={{marginTop: 10, alignItems: 'center'}}>{line}</View>
@@ -226,13 +224,13 @@ function Caller({ui, line, digits, ringing}: {ui: CallUi; line: React.ReactNode;
 /** Translucent dark capsule (status, timer, route). */
 function Capsule({children, dot}: {children: React.ReactNode; dot?: string}) {
   return (
-    <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: 15, height: 30, paddingHorizontal: 12, marginTop: 6}}>
+    <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.06)', borderRadius: 15, height: 30, paddingHorizontal: 12, marginTop: 6}}>
       {dot ? <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: dot, marginRight: 7}} /> : null}
       {children}
     </View>
   );
 }
-const capText = {color: W, fontSize: 14, fontWeight: '600' as const};
+const capText = {color: INK, fontSize: 14, fontWeight: '600' as const};
 
 function useSize() {
   return getPref('big_buttons') ? 82 : 70;
@@ -279,10 +277,10 @@ function Ringing({ui}: {ui: CallUi}) {
 
   const small = (icon: IconName, label: string, onPress: () => void, red?: boolean) => (
     <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={label} scaleTo={0.92} style={{alignItems: 'center', width: 96}}>
-      <View style={{width: 50, height: 50, borderRadius: 25, backgroundColor: red ? 'rgba(255,59,48,0.9)' : 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center'}}>
-        <Icon name={icon} size={22} color={W} />
+      <View style={{width: 50, height: 50, borderRadius: 25, backgroundColor: red ? 'rgba(255,59,48,0.9)' : 'rgba(0,0,0,0.07)', alignItems: 'center', justifyContent: 'center'}}>
+        <Icon name={icon} size={22} color={red ? ON : INK} />
       </View>
-      <Text style={{color: W, fontSize: 13, fontWeight: '500', marginTop: 6}}>{label}</Text>
+      <Text style={{color: INK, fontSize: 13, fontWeight: '500', marginTop: 6}}>{label}</Text>
     </Tap>
   );
 
@@ -295,7 +293,7 @@ function Ringing({ui}: {ui: CallUi}) {
           <>
             <Text style={{color: DIM, fontSize: 16}}>{ui.simLabel ? `Incoming call · ${ui.simLabel}` : 'Incoming call'}</Text>
             {promo ? (
-              <Capsule dot={DARK.orange}>
+              <Capsule dot={LIGHT.orange}>
                 <Text style={capText}>Suspected spam</Text>
               </Capsule>
             ) : null}
@@ -317,8 +315,8 @@ function Ringing({ui}: {ui: CallUi}) {
           <SlideToAnswer onDone={() => Native.answer().catch(quiet)} />
         ) : (
           <View style={{flexDirection: 'row', justifyContent: 'space-evenly'}}>
-            <RoundBtn icon="endFill" label="Decline" tone="red" glow size={size} iconColor={W} captionColor={W} onPress={() => endCall()} />
-            <RoundBtn icon="phoneFill" label="Accept" tone="green" glow size={size} iconColor={W} captionColor={W} onPress={() => Native.answer().catch(quiet)} />
+            <RoundBtn icon="endFill" label="Decline" tone="red" glow size={size} iconColor={ON} captionColor={INK} onPress={() => endCall()} />
+            <RoundBtn icon="phoneFill" label="Accept" tone="green" glow size={size} iconColor={ON} captionColor={INK} onPress={() => Native.answer().catch(quiet)} />
           </View>
         )}
       </View>
@@ -337,19 +335,19 @@ function Ringing({ui}: {ui: CallUi}) {
         {QUICK_REPLIES.map(q => (
           <Tap key={q} onPress={() => { setReply(false); send(q); }} accessibilityRole="button" scaleTo={0.98} style={{marginBottom: 8}}>
             <Glass radius={18} style={{paddingHorizontal: 16, paddingVertical: 14}}>
-              <Text style={{color: DARK.text, fontSize: 16}}>{q}</Text>
+              <Text style={{color: LIGHT.text, fontSize: 16}}>{q}</Text>
             </Glass>
           </Tap>
         ))}
         <Glass radius={18} style={{flexDirection: 'row', alignItems: 'center', paddingLeft: 14}}>
-          <TextInput value={custom} onChangeText={setCustom} placeholder="Write your own…" placeholderTextColor={DARK.sub} style={{flex: 1, color: DARK.text, fontSize: 16, paddingVertical: 12}} />
+          <TextInput value={custom} onChangeText={setCustom} placeholder="Write your own…" placeholderTextColor={LIGHT.sub} style={{flex: 1, color: LIGHT.text, fontSize: 16, paddingVertical: 12}} />
           <Tap
             disabled={!custom.trim()}
             onPress={() => { const m = custom.trim(); setReply(false); send(m); }}
             accessibilityRole="button"
             accessibilityLabel="Send"
-            style={{width: 38, height: 38, borderRadius: 19, margin: 6, backgroundColor: DARK.primary, alignItems: 'center', justifyContent: 'center', opacity: custom.trim() ? 1 : 0.4}}>
-            <Icon name="chevronUp" size={20} color={W} strokeWidth={2.6} />
+            style={{width: 38, height: 38, borderRadius: 19, margin: 6, backgroundColor: LIGHT.primary, alignItems: 'center', justifyContent: 'center', opacity: custom.trim() ? 1 : 0.4}}>
+            <Icon name="chevronUp" size={20} color={ON} strokeWidth={2.6} />
           </Tap>
         </Glass>
       </Sheet>
@@ -381,10 +379,10 @@ function SlideToAnswer({onDone}: {onDone: () => void}) {
       }
     });
   return (
-    <View style={{alignSelf: 'center', width: track, height: knob + 8, borderRadius: (knob + 8) / 2, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', justifyContent: 'center'}}>
+    <View style={{alignSelf: 'center', width: track, height: knob + 8, borderRadius: (knob + 8) / 2, backgroundColor: 'rgba(0,0,0,0.07)', borderWidth: 1, borderColor: 'rgba(0,0,0,0.10)', justifyContent: 'center'}}>
       <Animated.Text
         style={{
-          position: 'absolute', left: knob + 16, right: 16, textAlign: 'center', color: W, fontSize: 18, fontWeight: '500',
+          position: 'absolute', left: knob + 16, right: 16, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '500',
           opacity: Animated.multiply(
             x.interpolate({inputRange: [0, max * 0.6], outputRange: [1, 0], extrapolate: 'clamp'}),
             shimmer.interpolate({inputRange: [0, 0.5, 1], outputRange: [0.55, 1, 0.55]}),
@@ -400,8 +398,8 @@ function SlideToAnswer({onDone}: {onDone: () => void}) {
           accessibilityHint="Slide right to answer, or double-tap"
           onAccessibilityTap={onDone}
           style={{width: knob, height: knob, borderRadius: knob / 2, marginLeft: 4, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', transform: [{translateX: x}]}}>
-          <Grad from="#4BE07A" to={DARK.greenDeep} />
-          <Icon name="phoneFill" size={28} color={W} />
+          <Grad from="#4BE07A" to={LIGHT.greenDeep} />
+          <Icon name="phoneFill" size={28} color={ON} />
         </Animated.View>
       </GestureDetector>
     </View>
@@ -448,11 +446,11 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       <Text style={{color: DIM, fontSize: 16}}>Ending…</Text>
     ) : (
       <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6}}>
-        <Capsule dot={DARK.green}>{ui.connectTimeMs > 0 ? <Elapsed since={ui.connectTimeMs} style={capText} /> : <Text style={capText}>Connected</Text>}</Capsule>
-        {recording ? <Capsule dot={DARK.red}><Text style={capText}>Recording</Text></Capsule> : null}
+        <Capsule dot={LIGHT.green}>{ui.connectTimeMs > 0 ? <Elapsed since={ui.connectTimeMs} style={capText} /> : <Text style={capText}>Connected</Text>}</Capsule>
+        {recording ? <Capsule dot={LIGHT.red}><Text style={capText}>Recording</Text></Capsule> : null}
         {audioRoute !== ROUTE.EARPIECE ? (
           <Capsule>
-            <Icon name={routeIcon(audioRoute)} size={14} color={W} />
+            <Icon name={routeIcon(audioRoute)} size={14} color={INK} />
             <Text style={[capText, {marginLeft: 6}]}>{routeName(audioRoute)}</Text>
           </Capsule>
         ) : null}
@@ -509,7 +507,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
 
   const btn = (icon: IconName, label: string, onPress: () => void, opts: {on?: boolean; disabled?: boolean} = {}) => (
     <View style={{width: size + 30, alignItems: 'center', marginVertical: 10}}>
-      <RoundBtn icon={icon} label={label} size={size} tone="dark" active={opts.on} disabled={opts.disabled} captionColor={W} onPress={onPress} />
+      <RoundBtn icon={icon} label={label} size={size} tone="glass" active={opts.on} activeTone="blue" disabled={opts.disabled} captionColor={INK} onPress={onPress} />
     </View>
   );
   const [noteOpen, setNoteOpen] = useState(false);
@@ -537,12 +535,12 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   );
   const recordPill = (
     <Tap onPress={record} disabled={!active} accessibilityRole="button" accessibilityLabel={recording ? 'Stop recording' : 'Record this call'} style={{opacity: active ? 1 : 0.4}}>
-      <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: recording ? 'rgba(255,59,48,0.25)' : 'rgba(255,255,255,0.12)', borderRadius: 16, height: 32, paddingHorizontal: 14}}>
-        <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: DARK.red, marginRight: 8}} />
+      <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: recording ? 'rgba(255,59,48,0.14)' : 'rgba(0,0,0,0.06)', borderRadius: 16, height: 32, paddingHorizontal: 14}}>
+        <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: LIGHT.red, marginRight: 8}} />
         {recording ? (
-          <Text style={{color: W, fontSize: 13.5, fontWeight: '600'}}>Recording · <Elapsed since={recStart.current} style={{fontSize: 13.5}} /></Text>
+          <Text style={{color: INK, fontSize: 13.5, fontWeight: '600'}}>Recording · <Elapsed since={recStart.current} style={{fontSize: 13.5}} /></Text>
         ) : (
-          <Text style={{color: W, fontSize: 13.5, fontWeight: '600'}}>Record</Text>
+          <Text style={{color: INK, fontSize: 13.5, fontWeight: '600'}}>Record</Text>
         )}
       </View>
     </Tap>
@@ -564,8 +562,8 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
                 Native.sendDtmf(d).catch(quiet);
               }}
               style={{margin: 8}}>
-              <View style={{width: keySize, height: keySize, borderRadius: keySize / 2, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center'}}>
-                <Text style={{color: W, fontSize: keySize * 0.42, lineHeight: keySize * 0.5}}>{d}</Text>
+              <View style={{width: keySize, height: keySize, borderRadius: keySize / 2, backgroundColor: 'rgba(0,0,0,0.07)', alignItems: 'center', justifyContent: 'center'}}>
+                <Text style={{color: INK, fontSize: keySize * 0.42, lineHeight: keySize * 0.5}}>{d}</Text>
                 <Text style={{color: DIM, fontSize: 9.5, fontWeight: '700', letterSpacing: 1.8, height: 12}}>{KEY_LETTERS[d]}</Text>
               </View>
             </Tap>
@@ -574,7 +572,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       ))}
     </View>
   );
-  const end = <RoundBtn icon="endFill" label="End" tone="red" glow caption={false} size={size + 4} iconColor={W} onPress={() => endCall()} />;
+  const end = <RoundBtn icon="endFill" label="End" tone="red" glow caption={false} size={size + 4} iconColor={ON} onPress={() => endCall()} />;
 
   const compact = !pad && !landscape;
   const title = ui.isConference ? 'Conference Call' : ui.name ?? (isBlankNumber(ui.number) ? 'Private Number' : formatNumber(ui.number));
@@ -585,10 +583,10 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
           <View style={{paddingHorizontal: 22, paddingTop: 14}}>
             <View style={{flexDirection: 'row', alignItems: 'center'}}>
               <Glass radius={30} style={{width: 60, height: 60, alignItems: 'center', justifyContent: 'center'}}>
-                {ui.isConference || !ui.name ? <Icon name={ui.isConference ? 'people' : 'person'} size={28} color={W} /> : <Text style={{color: W, fontSize: 24, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>}
+                {ui.isConference || !ui.name ? <Icon name={ui.isConference ? 'people' : 'person'} size={28} color={INK} /> : <Text style={{color: INK, fontSize: 24, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>}
               </Glass>
               <View style={{flex: 1, marginLeft: 14}}>
-                <Text style={{color: W, fontSize: 32, fontWeight: '800', letterSpacing: -1}} numberOfLines={1} adjustsFontSizeToFit>{title}</Text>
+                <Text style={{color: INK, fontSize: 32, fontWeight: '800', letterSpacing: -1}} numberOfLines={1} adjustsFontSizeToFit>{title}</Text>
                 {ui.name && !isBlankNumber(ui.number) && !ui.isConference ? <Text style={{color: DIM, fontSize: 14.5}}>{formatNumber(ui.number)}</Text> : null}
               </View>
             </View>
@@ -609,7 +607,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
           <>
             {landscape ? <Waves live={!mutedOn} /> : null}
             <Glass radius={34} style={{paddingVertical: 12, paddingHorizontal: 8, marginTop: 10, marginBottom: 18, alignItems: 'center'}}>
-              <View style={{width: 38, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.28)', marginBottom: 10}} />
+              <View style={{width: 38, height: 4, borderRadius: 2, backgroundColor: 'rgba(0,0,0,0.18)', marginBottom: 10}} />
               {recordPill}
               {controls}
             </Glass>
@@ -622,7 +620,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
             {end}
             <View style={{flex: 1, alignItems: 'center'}}>
               <Tap accessibilityRole="button" accessibilityLabel="Hide keypad" onPress={() => setPad(false)} hitSlop={16} style={{paddingVertical: 14, paddingHorizontal: 18}}>
-                <Text style={{color: W, fontSize: 17, fontWeight: '600'}}>Hide</Text>
+                <Text style={{color: INK, fontSize: 17, fontWeight: '600'}}>Hide</Text>
               </Tap>
             </View>
           </View>
@@ -640,7 +638,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
           multiline
           maxLength={500}
           autoFocus
-          style={{color: W, fontSize: 16, minHeight: 110, textAlignVertical: 'top', padding: 16}}
+          style={{color: INK, fontSize: 16, minHeight: 110, textAlignVertical: 'top', padding: 16}}
         />
       </Sheet>
 
@@ -666,13 +664,13 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       <Sheet visible={people} onClose={() => setPeople(false)} title="Conference">
         {ui.participants.map(p => (
           <View key={p.key} style={{flexDirection: 'row', alignItems: 'center', paddingVertical: 10}}>
-            <Text style={{color: DARK.text, flex: 1, fontSize: 16}} numberOfLines={1}>{p.label ?? 'Participant'}</Text>
-            {p.canSplit ? <Tap onPress={() => Native.splitParticipant(p.key).catch(quiet)} style={{padding: 8}}><Text style={{color: DARK.primary, fontSize: 15, fontWeight: '600'}}>Private</Text></Tap> : null}
-            {p.canDrop ? <Tap onPress={() => Native.dropParticipant(p.key).catch(quiet)} style={{padding: 8}}><Text style={{color: DARK.red, fontSize: 15, fontWeight: '600'}}>Remove</Text></Tap> : null}
+            <Text style={{color: LIGHT.text, flex: 1, fontSize: 16}} numberOfLines={1}>{p.label ?? 'Participant'}</Text>
+            {p.canSplit ? <Tap onPress={() => Native.splitParticipant(p.key).catch(quiet)} style={{padding: 8}}><Text style={{color: LIGHT.primary, fontSize: 15, fontWeight: '600'}}>Private</Text></Tap> : null}
+            {p.canDrop ? <Tap onPress={() => Native.dropParticipant(p.key).catch(quiet)} style={{padding: 8}}><Text style={{color: LIGHT.red, fontSize: 15, fontWeight: '600'}}>Remove</Text></Tap> : null}
           </View>
         ))}
         <Tap onPress={() => { setPeople(false); endCall(); }} style={{paddingVertical: 14}}>
-          <Text style={{color: DARK.red, fontSize: 16, fontWeight: '600'}}>End Call for Everyone</Text>
+          <Text style={{color: LIGHT.red, fontSize: 16, fontWeight: '600'}}>End Call for Everyone</Text>
         </Tap>
       </Sheet>
     </View>
@@ -738,8 +736,8 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
     if (note.trim()) Native.setString(`note:${has ? e.number : 'private'}:${endedAt}`, note.trim().slice(0, 500)).catch(quiet);
   };
   const stat = (value: string, label: string) => (
-    <View style={{flex: 1, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingVertical: 12, marginHorizontal: 4}}>
-      <Text style={{color: W, fontSize: 18, fontWeight: '800'}}>{value}</Text>
+    <View style={{flex: 1, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.06)', borderRadius: 16, paddingVertical: 12, marginHorizontal: 4}}>
+      <Text style={{color: INK, fontSize: 18, fontWeight: '800'}}>{value}</Text>
       <Text style={{color: DIM, fontSize: 12, marginTop: 2}}>{label}</Text>
     </View>
   );
@@ -750,10 +748,10 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
         <Glass radius={30} style={{padding: 18}}>
           <View style={{alignItems: 'center'}}>
             <Glass radius={32} style={{width: 64, height: 64, alignItems: 'center', justifyContent: 'center'}}>
-              {e.name ? <Text style={{color: W, fontSize: 26, fontWeight: '700'}}>{initialsOf(e.name)}</Text> : <Icon name="person" size={30} color={W} />}
+              {e.name ? <Text style={{color: INK, fontSize: 26, fontWeight: '700'}}>{initialsOf(e.name)}</Text> : <Icon name="person" size={30} color={INK} />}
             </Glass>
             <Text style={{color: DIM, fontSize: 14, marginTop: 10}}>Call ended</Text>
-            <Text style={{color: W, fontSize: 28, fontWeight: '800', letterSpacing: -0.6, marginTop: 2, textAlign: 'center'}} numberOfLines={2}>{title}</Text>
+            <Text style={{color: INK, fontSize: 28, fontWeight: '800', letterSpacing: -0.6, marginTop: 2, textAlign: 'center'}} numberOfLines={2}>{title}</Text>
           </View>
           <View style={{flexDirection: 'row', marginTop: 16, marginHorizontal: -4}}>
             {stat(e.durationSec > 0 ? formatDuration(e.durationSec) : '0s', 'Duration')}
@@ -761,23 +759,23 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
           </View>
 
           {recorded ? (
-            <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 18, padding: 10, marginTop: 12}}>
-              <View style={{width: 38, height: 38, borderRadius: 19, backgroundColor: DARK.red, alignItems: 'center', justifyContent: 'center'}}>
-                <Icon name="record" size={18} color={W} />
+            <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.06)', borderRadius: 18, padding: 10, marginTop: 12}}>
+              <View style={{width: 38, height: 38, borderRadius: 19, backgroundColor: LIGHT.red, alignItems: 'center', justifyContent: 'center'}}>
+                <Icon name="record" size={18} color={ON} />
               </View>
               <View style={{flex: 1, marginLeft: 12}}>
-                <Text style={{color: W, fontSize: 15.5, fontWeight: '700'}}>Recording saved</Text>
+                <Text style={{color: INK, fontSize: 15.5, fontWeight: '700'}}>Recording saved</Text>
                 <Text style={{color: DIM, fontSize: 12.5}}>Settings › Recordings</Text>
               </View>
               {file && !locked ? (
-                <Tap onPress={() => { hold(); Native.openRecording(file, false).catch(quiet); }} accessibilityRole="button" accessibilityLabel="Play recording" style={{width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center'}}>
-                  <Icon name="play" size={17} color={W} />
+                <Tap onPress={() => { hold(); Native.openRecording(file, false).catch(quiet); }} accessibilityRole="button" accessibilityLabel="Play recording" style={{width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.08)', alignItems: 'center', justifyContent: 'center'}}>
+                  <Icon name="play" size={17} color={INK} />
                 </Tap>
               ) : null}
             </View>
           ) : null}
 
-          <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingHorizontal: 12, marginTop: 12}}>
+          <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.06)', borderRadius: 16, paddingHorizontal: 12, marginTop: 12}}>
             <Icon name="note" size={18} color={DIM} />
             <TextInput
               value={note}
@@ -789,13 +787,13 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
               placeholderTextColor={DIM}
               maxLength={500}
               returnKeyType="done"
-              style={{flex: 1, color: W, fontSize: 15, paddingVertical: 12, paddingHorizontal: 10}}
+              style={{flex: 1, color: INK, fontSize: 15, paddingVertical: 12, paddingHorizontal: 10}}
             />
           </View>
 
         <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 34, columnGap: 14, rowGap: 22}}>
           {buttons.map(b => (
-            <RoundBtn key={b.label} icon={b.icon} label={b.label} tone={b.tone} glow={b.tone === 'green'} size={58} iconColor={W} captionColor={W} onPress={() => { hold(); b.onPress(); }} />
+            <RoundBtn key={b.label} icon={b.icon} label={b.label} tone={b.tone === 'dark' ? 'glass' : b.tone} glow={b.tone === 'green'} size={58} captionColor={INK} onPress={() => { hold(); b.onPress(); }} />
           ))}
         </View>
         </Glass>

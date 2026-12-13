@@ -295,13 +295,13 @@ type Tone = 'glass' | 'green' | 'red' | 'white' | 'dark' | 'blue';
 
 /** Round button with a caption underneath (contact actions, call controls). */
 export function RoundBtn({
-  icon, label, onPress, size = 56, tone = 'glass', active, disabled, caption = true, captionColor, iconColor, glow, onLongPress,
+  icon, label, onPress, size = 56, tone = 'glass', active, activeTone = 'white', disabled, caption = true, captionColor, iconColor, glow, onLongPress,
 }: {
-  icon: IconName; label: string; onPress: () => void; size?: number; tone?: Tone; active?: boolean; disabled?: boolean;
+  icon: IconName; label: string; onPress: () => void; size?: number; tone?: Tone; active?: boolean; activeTone?: Tone; disabled?: boolean;
   caption?: boolean; captionColor?: string; iconColor?: string; glow?: boolean; onLongPress?: () => void;
 }) {
   const t = useTheme();
-  const solid = active ? 'white' : tone;
+  const solid = active ? activeTone : tone;
   const fg = iconColor ?? (solid === 'white' ? '#0B0B12' : solid === 'glass' ? t.text : '#fff');
   const shape: ViewStyle = {width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden'};
   const glowColor = solid === 'green' ? t.green : solid === 'red' ? t.red : null;
