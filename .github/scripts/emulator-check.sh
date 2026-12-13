@@ -31,6 +31,17 @@ for i in 0 1 2 3; do
   shot "tab$i"
 done
 
+# A simulated incoming call: ringing screen, then answered (active call), then hung up (call summary).
+adb emu gsm call 5551234567 || echo "could not simulate a call"
+sleep 8
+shot ringing
+adb shell input keyevent KEYCODE_CALL
+sleep 8
+shot active
+adb emu gsm cancel 5551234567
+sleep 4
+shot ended
+
 echo "::group::errors"
 adb logcat -d -s AndroidRuntime:E ReactNativeJS:E ReactNative:E 'Dialer.*:I' '*:F' | tail -150
 echo "::endgroup::"
