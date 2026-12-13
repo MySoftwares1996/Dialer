@@ -205,20 +205,17 @@ object CallManager {
     fun answer() { primary()?.answer(VideoProfile.STATE_AUDIO_ONLY) }
 
     /**
-     * Ends the call on screen. If Telecom has not moved it towards disconnected a moment later (some phones
-     * drop the first request while a call is still connecting), it is asked once more, so one tap is enough.
+     * Ends the call on screen. Telecom's own list is used (the app's copy can hold a stale entry), every live
+     * call that is not on hold is ended, and if one is still live a moment later it is asked once more, so a
+     * single tap on the red button is enough.
      */
     fun hangUp() {
-        val c = primary()
-        if (c == null) {
-            // Nothing is on screen as primary: end whatever is still live rather than doing nothing.
-            calls.filter(::isLive).forEach { runCatching { it.disconnect() } }
-            return
+        val all = (service?.calls ?: calls).filter { it.parent == null && isLive(it) }
+        val targets = all.filter { it.state == Call.STATE_RINGING }.ifEmpty {
+            all.filter { it.state != Call.STATE_HOLDING }.ifEmpty { all }
         }
-        end(c)
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (c in calls && isLive(c)) end(c)
-        }, 1200)
+        targets.forEach(::end)
+        Handler(Looper.getMainLooper()).postDelayed({ targets.filter { isLive(it) }.forEach(::end) }, 1200)
     }
 
     private fun end(c: Call) {
