@@ -9,7 +9,7 @@ import {PermissionCard} from './PermissionCard';
 import {useContactUI} from '../contacts/ContactUI';
 import {useData} from '../data';
 import {useDial} from '../dialing';
-import {Native} from '../native';
+import {Native, quiet} from '../native';
 import {P, ask, usePermission} from '../permissions';
 import {useNeedsDefault} from '../needsDefault';
 import {toast} from '../toast';
@@ -55,7 +55,7 @@ export function RecentsScreen() {
   const deferred = useDeferredValue(query);
   const [recs, setRecs] = useState<string[]>([]);
   useEffect(() => {
-    Native.recordings().then(r => setRecs(r.map(x => x.name))).catch(() => {});
+    Native.recordings().then(r => setRecs(r.map(x => x.name))).catch(quiet);
   }, [recents]);
   const [menu, setMenu] = useState<CallGroup | null>(null);
   const [del, setDel] = useState<CallGroup | null>(null);
@@ -338,7 +338,7 @@ function CallMenu({
     ? [
         {label: 'Call', icon: 'phoneFill', onPress: () => call(c.number)},
         {label: 'Message', icon: 'messageFill', onPress: () => Native.sendSms(c.number)},
-        {label: 'Copy Number', icon: 'copy', onPress: () => Native.copyText(c.number).then(() => toast('Number copied')).catch(() => {})},
+        {label: 'Copy Number', icon: 'copy', onPress: () => Native.copyText(c.number).then(() => toast('Number copied')).catch(quiet)},
         who.contactId != null
           ? {label: 'Open Contact', icon: 'person', onPress: () => onInfo(g), divider: true}
           : {label: 'Add to Contacts', icon: 'userPlus', onPress: () => contactUI.offerAdd(c.number), divider: true},
@@ -347,7 +347,7 @@ function CallMenu({
           label: 'Share with Community List', icon: 'share',
           onPress: async () => {
             const v = await Native.version().catch(() => null);
-            if (v) Native.openUrl(spamReportUrl(v.repo, c.number)).catch(() => {});
+            if (v) Native.openUrl(spamReportUrl(v.repo, c.number)).catch(quiet);
           },
         },
         {label: 'Delete from Recents', icon: 'trash', destructive: true, onPress: () => onDelete(g)},

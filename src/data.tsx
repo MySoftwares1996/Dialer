@@ -1,6 +1,6 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {AppState} from 'react-native';
-import {Native, onNativeRaw} from './native';
+import {Native, onNativeRaw, quiet} from './native';
 import type {CallEntry} from './logic/recents';
 import type {ContactEntry} from './logic/contacts';
 import {ContactIndex} from './logic/contacts';
@@ -36,7 +36,7 @@ export function DataProvider({children}: {children: React.ReactNode}) {
 
   useEffect(() => {
     load();
-    Native.watchData().catch(() => {});
+    Native.watchData().catch(quiet);
     const off = onNativeRaw('dataChanged', reload);
     const sub = AppState.addEventListener('change', s => s === 'active' && reload());
     return () => {

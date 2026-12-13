@@ -173,6 +173,7 @@ export const Native = {
 
   version: async () => parse<VersionInfo>(await N.getVersionInfo()),
   /** Adds a line to the on-phone activity log (Settings > About > Diagnostics). Never throws. */
+  readClipboard: () => N.readClipboard() as Promise<string | null>,
   log: (tag: string, msg: string) => { try { N.appLog(tag, msg).catch(() => {}); } catch {} },
   activityLog: () => N.getAppLog() as Promise<string>,
   clearActivityLog: () => N.clearAppLog() as Promise<boolean>,
@@ -191,3 +192,6 @@ export function onNativeRaw(event: string, handler: (payload: string | null) => 
   const sub = DeviceEventEmitter.addListener(event, handler);
   return () => sub.remove();
 }
+
+/** For failures that are safe to ignore: leaves a line in the activity log instead of hiding them. */
+export const quiet = (e: unknown) => Native.log('ignored', String((e as {message?: string})?.message ?? e).slice(0, 160));

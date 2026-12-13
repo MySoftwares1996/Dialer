@@ -7,7 +7,7 @@ import {topInset} from '../components/insets';
 import {Tap} from '../components/Tap';
 import {useData} from '../data';
 import {useDial} from '../dialing';
-import {Native, RecordingFile} from '../native';
+import {Native, RecordingFile, quiet} from '../native';
 import {P, ask} from '../permissions';
 import {useNeedsDefault} from '../needsDefault';
 import {toast} from '../toast';
@@ -52,8 +52,8 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
         if (v) setForm(v);
         else onBack(); // deleted
       })
-      .catch(() => {});
-    Native.contactApps(contactId).then(a => alive && setApps(a)).catch(() => {});
+      .catch(quiet);
+    Native.contactApps(contactId).then(a => alive && setApps(a)).catch(quiet);
     return () => {
       alive = false;
     };
@@ -61,7 +61,7 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contactId, contacts]);
   useEffect(() => {
-    Native.recordings().then(setRecs).catch(() => {});
+    Native.recordings().then(setRecs).catch(quiet);
   }, []);
 
   const numbers = useMemo(

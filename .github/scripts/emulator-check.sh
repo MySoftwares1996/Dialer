@@ -33,13 +33,18 @@ done
 
 # A simulated incoming call: ringing screen, then answered (active call), then hung up (call summary).
 adb emu gsm call 5551234567 || echo "could not simulate a call"
-sleep 8
+sleep 6
+# On an emulator Android shows a banner instead of opening the call screen: open it, as a real lock-screen call would.
+show_call() { adb shell am start -n $PKG/.call.InCallActivity >/dev/null 2>&1; sleep 3; }
+show_call
 shot ringing
 adb shell input keyevent KEYCODE_CALL
-sleep 8
+sleep 5
+show_call
 shot active
 adb emu gsm cancel 5551234567
-sleep 4
+sleep 3
+show_call
 shot ended
 
 echo "::group::errors"

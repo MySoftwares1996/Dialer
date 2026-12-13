@@ -2,7 +2,7 @@ import React, {memo, useEffect, useRef, useState} from 'react';
 import {Animated, BackHandler, Easing, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions} from 'react-native';
 import {Gesture, GestureDetector, GestureHandlerRootView} from 'react-native-gesture-handler';
 import {useCallState} from '../calls';
-import {CALL_STATE, CallUi, EndedCall, Native, ROUTE} from '../native';
+import {CALL_STATE, CallUi, EndedCall, Native, ROUTE, quiet} from '../native';
 import {P, ask} from '../permissions';
 import {getPref, loadPrefs, setPref} from '../prefs';
 import {DARK, ForcedTheme, meshFor} from '../theme';
@@ -259,7 +259,7 @@ function Ringing({ui}: {ui: CallUi}) {
   const promo = has && !ui.name && isSpam(ui.number);
 
   useEffect(() => {
-    Native.isLocked().then(setLocked).catch(() => {});
+    Native.isLocked().then(setLocked).catch(quiet);
   }, []);
 
   const send = async (text: string) => {
@@ -268,7 +268,7 @@ function Ringing({ui}: {ui: CallUi}) {
       endCall();
       return;
     }
-    Native.rejectWithMessage(text).catch(() => {});
+    Native.rejectWithMessage(text).catch(quiet);
   };
   const later = (minutes: number) => {
     Native.remindLater(ui.number, ui.name, minutes)
@@ -314,11 +314,11 @@ function Ringing({ui}: {ui: CallUi}) {
           {locked ? small('endFill', 'Decline', () => endCall(), true) : null}
         </View>
         {locked ? (
-          <SlideToAnswer onDone={() => Native.answer().catch(() => {})} />
+          <SlideToAnswer onDone={() => Native.answer().catch(quiet)} />
         ) : (
           <View style={{flexDirection: 'row', justifyContent: 'space-evenly'}}>
             <RoundBtn icon="endFill" label="Decline" tone="red" glow size={size} iconColor={W} captionColor={W} onPress={() => endCall()} />
-            <RoundBtn icon="phoneFill" label="Accept" tone="green" glow size={size} iconColor={W} captionColor={W} onPress={() => Native.answer().catch(() => {})} />
+            <RoundBtn icon="phoneFill" label="Accept" tone="green" glow size={size} iconColor={W} captionColor={W} onPress={() => Native.answer().catch(quiet)} />
           </View>
         )}
       </View>
@@ -502,7 +502,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
     if (!ok) toast("This phone doesn't allow call recording.");
   };
   const record = () => {
-    if (recording) return Native.stopRecording().catch(() => {});
+    if (recording) return Native.stopRecording().catch(quiet);
     if (getPref('ask_record') || !getPref('consent')) setConsent(true);
     else startRec();
   };
@@ -518,7 +518,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   const noteRef = useRef('');
   noteRef.current = noteText;
   const saveNote = () => {
-    if (noteRef.current.trim()) Native.setString(noteKey, noteRef.current.trim().slice(0, 500)).catch(() => {});
+    if (noteRef.current.trim()) Native.setString(noteKey, noteRef.current.trim().slice(0, 500)).catch(quiet);
   };
   useEffect(() => saveNote, []); // eslint-disable-line react-hooks/exhaustive-deps -- saves what was typed if the call ends first
   const controls = (
@@ -526,12 +526,12 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       {btn(routeIcon(audioRoute), hasExtraRoutes ? 'Audio' : 'Speaker', speaker, {on: speakerOn})}
       {btn(mutedOn ? 'micOff' : 'mic', 'Mute', toggleMute, {on: mutedOn})}
       {btn('keypad', 'Keypad', () => setPad(true))}
-      {btn('plus', 'Add call', () => Native.openKeypad().catch(() => {}), {disabled: !active})}
+      {btn('plus', 'Add call', () => Native.openKeypad().catch(quiet), {disabled: !active})}
       {ui.canMerge
-        ? btn('merge', 'Merge', () => Native.merge().catch(() => {}))
+        ? btn('merge', 'Merge', () => Native.merge().catch(quiet))
         : ui.callCount > 1
-          ? btn('swap', 'Swap', () => Native.swap().catch(() => {}))
-          : btn('pause', ui.state === CALL_STATE.HOLDING ? 'Resume' : 'Hold', () => Native.toggleHold().catch(() => {}), {on: ui.state === CALL_STATE.HOLDING, disabled: !ui.canHold})}
+          ? btn('swap', 'Swap', () => Native.swap().catch(quiet))
+          : btn('pause', ui.state === CALL_STATE.HOLDING ? 'Resume' : 'Hold', () => Native.toggleHold().catch(quiet), {on: ui.state === CALL_STATE.HOLDING, disabled: !ui.canHold})}
       {ui.isConference ? btn('people', 'People', () => setPeople(true)) : btn('note', 'Notes', () => setNoteOpen(true))}
     </View>
   );
@@ -561,7 +561,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
               scaleTo={0.88}
               onPress={() => {
                 setDigits(x => x + d);
-                Native.sendDtmf(d).catch(() => {});
+                Native.sendDtmf(d).catch(quiet);
               }}
               style={{margin: 8}}>
               <View style={{width: keySize, height: keySize, borderRadius: keySize / 2, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center'}}>
@@ -650,7 +650,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
         title="Audio"
         actions={[ROUTE.EARPIECE, ROUTE.SPEAKER, ROUTE.BLUETOOTH, ROUTE.WIRED]
           .filter(r => r === ROUTE.SPEAKER || r === ROUTE.EARPIECE || (audioMask & r) !== 0)
-          .map(r => ({label: routeName(r), icon: r === ROUTE.EARPIECE ? 'phoneFill' : routeIcon(r), checked: r === audioRoute, onPress: () => Native.setRoute(r).catch(() => {})}))}
+          .map(r => ({label: routeName(r), icon: r === ROUTE.EARPIECE ? 'phoneFill' : routeIcon(r), checked: r === audioRoute, onPress: () => Native.setRoute(r).catch(quiet)}))}
       />
       <Confirm
         visible={consent}
@@ -667,8 +667,8 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
         {ui.participants.map(p => (
           <View key={p.key} style={{flexDirection: 'row', alignItems: 'center', paddingVertical: 10}}>
             <Text style={{color: DARK.text, flex: 1, fontSize: 16}} numberOfLines={1}>{p.label ?? 'Participant'}</Text>
-            {p.canSplit ? <Tap onPress={() => Native.splitParticipant(p.key).catch(() => {})} style={{padding: 8}}><Text style={{color: DARK.primary, fontSize: 15, fontWeight: '600'}}>Private</Text></Tap> : null}
-            {p.canDrop ? <Tap onPress={() => Native.dropParticipant(p.key).catch(() => {})} style={{padding: 8}}><Text style={{color: DARK.red, fontSize: 15, fontWeight: '600'}}>Remove</Text></Tap> : null}
+            {p.canSplit ? <Tap onPress={() => Native.splitParticipant(p.key).catch(quiet)} style={{padding: 8}}><Text style={{color: DARK.primary, fontSize: 15, fontWeight: '600'}}>Private</Text></Tap> : null}
+            {p.canDrop ? <Tap onPress={() => Native.dropParticipant(p.key).catch(quiet)} style={{padding: 8}}><Text style={{color: DARK.red, fontSize: 15, fontWeight: '600'}}>Remove</Text></Tap> : null}
           </View>
         ))}
         <Tap onPress={() => { setPeople(false); endCall(); }} style={{paddingVertical: 14}}>
@@ -691,15 +691,15 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
   const title = e.name ?? (has ? formatNumber(e.number) : 'Private Number');
 
   const close = () => {
-    Native.clearEnded().catch(() => {});
-    Native.closeInCall().catch(() => {});
+    Native.clearEnded().catch(quiet);
+    Native.closeInCall().catch(quiet);
   };
   useEffect(() => {
     Native.isLocked().then(setLocked).catch(() => setLocked(true));
     if (recorded) {
       Native.recordings()
         .then(list => setFile(list.length ? list.reduce((a, b) => (b.modified > a.modified ? b : a)).name : null))
-        .catch(() => {});
+        .catch(quiet);
     }
   }, [recorded]);
   // Counts down and closes itself unless you touch the screen.
@@ -720,8 +720,8 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
 
   const buttons: {icon: IconName; label: string; tone: 'green' | 'dark'; onPress: () => void}[] = [];
   if (has) {
-    buttons.push({icon: 'phoneFill', label: 'Call Back', tone: 'green', onPress: () => { Native.clearEnded().catch(() => {}); Native.placeCall(e.number, e.simId).catch(() => {}); }});
-    buttons.push({icon: 'messageFill', label: 'Message', tone: 'dark', onPress: () => Native.sendSms(e.number).catch(() => {})});
+    buttons.push({icon: 'phoneFill', label: 'Call Back', tone: 'green', onPress: () => { Native.clearEnded().catch(quiet); Native.placeCall(e.number, e.simId).catch(quiet); }});
+    buttons.push({icon: 'messageFill', label: 'Message', tone: 'dark', onPress: () => Native.sendSms(e.number).catch(quiet)});
     if (!e.name && !locked) buttons.push({icon: 'userPlus', label: 'Add', tone: 'dark', onPress: () => contactUI.offerAdd(e.number)});
     if (!e.name && !locked) {
       buttons.push({
@@ -735,7 +735,7 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
   const [note, setNote] = useState('');
   const endedAt = useRef(Date.now()).current;
   const saveNote = () => {
-    if (note.trim()) Native.setString(`note:${has ? e.number : 'private'}:${endedAt}`, note.trim().slice(0, 500)).catch(() => {});
+    if (note.trim()) Native.setString(`note:${has ? e.number : 'private'}:${endedAt}`, note.trim().slice(0, 500)).catch(quiet);
   };
   const stat = (value: string, label: string) => (
     <View style={{flex: 1, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingVertical: 12, marginHorizontal: 4}}>
@@ -770,7 +770,7 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
                 <Text style={{color: DIM, fontSize: 12.5}}>Settings › Recordings</Text>
               </View>
               {file && !locked ? (
-                <Tap onPress={() => { hold(); Native.openRecording(file, false).catch(() => {}); }} accessibilityRole="button" accessibilityLabel="Play recording" style={{width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center'}}>
+                <Tap onPress={() => { hold(); Native.openRecording(file, false).catch(quiet); }} accessibilityRole="button" accessibilityLabel="Play recording" style={{width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center'}}>
                   <Icon name="play" size={17} color={W} />
                 </Tap>
               ) : null}

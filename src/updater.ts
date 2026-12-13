@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState} from 'react';
 import {AppState} from 'react-native';
-import {Native, UpdateInfo, onNativeRaw} from './native';
+import {Native, UpdateInfo, onNativeRaw, quiet} from './native';
 import {setPref} from './prefs';
 
 export type UpdateState =
@@ -50,7 +50,7 @@ export function useUpdater() {
   }, []);
 
   const allowInstalls = useCallback(() => {
-    Native.openInstallSettings().catch(() => {});
+    Native.openInstallSettings().catch(quiet);
   }, []);
 
   // Coming back from the "install unknown apps" screen: continue where we left off.

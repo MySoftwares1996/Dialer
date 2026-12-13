@@ -3,7 +3,7 @@ import {Text, View} from 'react-native';
 import {Sheet, Switch} from './components/ui';
 import {Tap} from './components/Tap';
 import {Glass} from './components/glass';
-import {Native, Sim} from './native';
+import {Native, Sim, quiet} from './native';
 import {getPref, setPref} from './prefs';
 import {useTheme} from './theme';
 
@@ -54,19 +54,19 @@ export function DialProvider({children}: {children: React.ReactNode}) {
       if (saved && sims.some(s => s.id === saved)) await Native.placeCall(number, saved);
       else setPending({number, sims});
     } catch {
-      await Native.placeCall(number, null).catch(() => {});
+      await Native.placeCall(number, null).catch(quiet);
     }
   }, []);
 
   const voicemail = useCallback(() => {
-    Native.placeVoicemail().catch(() => {});
+    Native.placeVoicemail().catch(quiet);
   }, []);
 
   const value = useMemo(() => ({call, voicemail}), [call, voicemail]);
   const pick = (sim: Sim) => {
     if (!pending) return;
     if (always) setPref('default_sim', sim.id);
-    Native.placeCall(pending.number, sim.id).catch(() => {});
+    Native.placeCall(pending.number, sim.id).catch(quiet);
     setPending(null);
     setAlways(false);
   };

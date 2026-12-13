@@ -7,7 +7,7 @@ import {PermissionCard} from './PermissionCard';
 import {useContactUI} from '../contacts/ContactUI';
 import {useData} from '../data';
 import {useDial} from '../dialing';
-import {Native} from '../native';
+import {Native, quiet} from '../native';
 import {P, ask, usePermission} from '../permissions';
 import {toast} from '../toast';
 import {Palette, useTheme} from '../theme';
@@ -97,7 +97,7 @@ export function ContactsScreen() {
     ? [
         {label: 'Call', icon: 'phoneFill', onPress: () => call(menu.numbers[0])},
         {label: 'Message', icon: 'messageFill', onPress: () => Native.sendSms(menu.numbers[0])},
-        {label: 'Copy Number', icon: 'copy', onPress: () => Native.copyText(menu.numbers[0]).then(() => toast('Number copied')).catch(() => {})},
+        {label: 'Copy Number', icon: 'copy', onPress: () => Native.copyText(menu.numbers[0]).then(() => toast('Number copied')).catch(quiet)},
         {label: menu.starred ? 'Remove from Favourites' : 'Add to Favourites', icon: menu.starred ? 'starFilled' : 'star', onPress: () => setStar(menu), divider: true},
         {label: 'Edit Contact', icon: 'edit', onPress: () => contactUI.editContact(menu.contactId)},
       ]

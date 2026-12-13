@@ -5,12 +5,13 @@ import {Button, Cell, Confirm, Glass, Group, Segmented, Switch} from '../compone
 import {AppIcon} from '../components/AppIcon';
 import {Icon} from '../components/Icon';
 import {BAR_SPACE} from '../components/GlassBar';
-import {Native, Sim, VersionInfo} from '../native';
-import {loadPrefs, usePrefs} from '../prefs';
+import {Native, Sim, VersionInfo, quiet} from '../native';
+import {loadPrefs, setPref, usePrefs} from '../prefs';
 import {useTheme} from '../theme';
 import {useUpdater} from '../updater';
 import {toast} from '../toast';
 import {toCsv} from '../logic/csv';
+import {buildBackup, parseBackup} from '../logic/backup';
 import {cleanReleaseNotes} from '../logic/releaseNotes';
 import {formatBytes} from '../logic/format';
 import {useData} from '../data';
@@ -47,7 +48,7 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
   }, []);
   useEffect(() => {
     refresh();
-    Native.version().then(setVer).catch(() => {});
+    Native.version().then(setVer).catch(quiet);
     Promise.all([Native.recordings().catch(() => []), Native.blocked().catch(() => []), Native.sims().catch(() => [])]).then(([r, b, sims]) =>
       setCounts({rec: r.length, blocked: b.length, sim: sims.length > 1 ? `${sims.length} SIMs` : sims.length === 1 ? 'SIM 1' : null}),
     );
@@ -135,7 +136,7 @@ function CallsPage() {
   const {get, set} = usePrefs();
   const [sims, setSims] = useState<Sim[]>([]);
   useEffect(() => {
-    Native.sims().then(setSims).catch(() => {});
+    Native.sims().then(setSims).catch(quiet);
   }, []);
   const current = get('default_sim') as string | null;
   return (
@@ -271,8 +272,8 @@ function UpdatesPage({ver}: {ver: VersionInfo | null}) {
         </View>
       </Glass>
       <Group footer="Checks in the background about once a day.">
-        <Toggle label="Automatic Updates" value={get('auto_update')} onChange={v => { set('auto_update', v); Native.rescheduleUpdates().catch(() => {}); }} />
-        <Toggle label="Use Mobile Data" value={get('update_mobile')} onChange={v => { set('update_mobile', v); Native.rescheduleUpdates().catch(() => {}); }} />
+        <Toggle label="Automatic Updates" value={get('auto_update')} onChange={v => { set('auto_update', v); Native.rescheduleUpdates().catch(quiet); }} />
+        <Toggle label="Use Mobile Data" value={get('update_mobile')} onChange={v => { set('update_mobile', v); Native.rescheduleUpdates().catch(quiet); }} />
       </Group>
     </ScrollView>
   );
@@ -285,12 +286,23 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
   const [activity, setActivity] = useState<string | null>(null);
   const [licences, setLicences] = useState(false);
   useEffect(() => {
-    Native.lastCrash().then(setCrash).catch(() => {});
-    Native.activityLog().then(setActivity).catch(() => {});
+    Native.lastCrash().then(setCrash).catch(quiet);
+    Native.activityLog().then(setActivity).catch(quiet);
   }, []);
   const exportCsv = async () => {
     if (recents.length === 0) return toast('No calls to export');
-    await Native.shareCsv(toCsv(recents, c => c.name ?? index.find(c.number)?.name ?? null)).catch(() => {});
+    await Native.shareCsv(toCsv(recents, c => c.name ?? index.find(c.number)?.name ?? null)).catch(quiet);
+  };
+  const backUp = async () => {
+    const text = buildBackup(await Native.prefs());
+    await Native.copyText(text);
+    toast('Backup copied. Paste it into a note or chat to keep it.');
+  };
+  const restore = async () => {
+    const found = parseBackup((await Native.readClipboard().catch(() => null)) ?? '');
+    if (!found) return toast('Copy a Dialer backup first, then try again.');
+    for (const [k, v] of Object.entries(found)) setPref(k, v);
+    toast(`Restored ${Object.keys(found).length} settings`);
   };
   return (
     <ScrollView contentContainerStyle={scroll}>
@@ -303,6 +315,8 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
       </View>
       <Group>
         <Cell icon="share" color={t.green} title="Export Call History" subtitle="Share a spreadsheet (CSV) of your recent calls" onPress={exportCsv} />
+        <Cell icon="note" color={t.orange} title="Back Up Settings" subtitle="Copies your settings and call notes" onPress={backUp} />
+        <Cell icon="download" color={t.orange} title="Restore Settings" subtitle="From a backup you copied" onPress={restore} />
         <Cell icon="globe" color={t.primary} title="Source Code" value={ver ? ver.repo : undefined} chevron onPress={() => ver && Native.openUrl(`https://github.com/${ver.repo}`)} />
         <Cell icon="note" color={t.gray} title="Open-Source Licences" chevron onPress={() => setLicences(true)} />
         <Cell icon="shield" color={t.indigo} title="Permissions & Battery" chevron onPress={() => Native.openAppSettings()} />
@@ -310,12 +324,12 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
       <Group header="Crash report" footer={crash ? undefined : 'No crashes recorded.'}>
         {crash ? <Text style={{color: t.sub, fontSize: 12.5, padding: 14, fontFamily: 'monospace'}} numberOfLines={6}>{crash}</Text> : null}
         {crash ? <Cell title="Share Report" titleColor={t.primary} onPress={() => Native.shareCrash()} /> : null}
-        {crash ? <Cell title="Clear" destructive onPress={async () => { await Native.clearCrash().catch(() => {}); setCrash(null); }} /> : null}
+        {crash ? <Cell title="Clear" destructive onPress={async () => { await Native.clearCrash().catch(quiet); setCrash(null); }} /> : null}
       </Group>
       <Group header="Diagnostics" footer="Stays on this phone. Share it only if you want help with a problem. Nothing is uploaded.">
         <Text style={{color: t.sub, fontSize: 11.5, padding: 14, fontFamily: 'monospace'}} numberOfLines={8}>{activity ? activity.split('\n').slice(-8).join('\n') : 'Nothing recorded yet.'}</Text>
         <Cell title="Share Activity Log" titleColor={t.primary} onPress={() => Native.shareActivityLog().then(ok => !ok && toast('Nothing to share yet'))} />
-        <Cell title="Clear" destructive onPress={async () => { await Native.clearActivityLog().catch(() => {}); setActivity(null); }} />
+        <Cell title="Clear" destructive onPress={async () => { await Native.clearActivityLog().catch(quiet); setActivity(null); }} />
       </Group>
       <Confirm visible={licences} title="Open-Source Licences" cancel="Close" onCancel={() => setLicences(false)}>
         <Text style={{color: t.text, fontSize: 13.5, lineHeight: 19, textAlign: 'center'}}>

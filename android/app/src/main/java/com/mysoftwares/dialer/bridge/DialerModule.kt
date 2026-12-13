@@ -409,6 +409,11 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         rc.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Phone number", text)); true
     }
 
+    /** Text currently on the clipboard (used to restore a settings backup). */
+    @ReactMethod fun readClipboard(promise: Promise) = sync(promise) {
+        rc.getSystemService(ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(rc)?.toString()
+    }
+
     @ReactMethod fun isLocked(promise: Promise) = sync(promise) {
         rc.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: false
     }

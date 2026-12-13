@@ -1,5 +1,5 @@
 import {useSyncExternalStore} from 'react';
-import {Native} from './native';
+import {Native, quiet} from './native';
 
 /** Settings live in the same SharedPreferences file the native side reads (same keys, same defaults). */
 export const PREF_DEFAULTS = {
@@ -59,12 +59,12 @@ export function getPref(key: string): unknown {
 export function setPref(key: string, value: boolean | number | string | null): void {
   if (value === null) {
     delete raw[key];
-    Native.setString(key, null).catch(() => {});
+    Native.setString(key, null).catch(quiet);
   } else {
     raw[key] = value;
-    if (typeof value === 'boolean') Native.setBool(key, value).catch(() => {});
-    else if (typeof value === 'number') Native.setInt(key, value).catch(() => {});
-    else Native.setString(key, value).catch(() => {});
+    if (typeof value === 'boolean') Native.setBool(key, value).catch(quiet);
+    else if (typeof value === 'number') Native.setInt(key, value).catch(quiet);
+    else Native.setString(key, value).catch(quiet);
   }
   emit();
 }

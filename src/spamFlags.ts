@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {Native} from './native';
+import {Native, quiet} from './native';
 import {isPromoNumber, numberKey} from './logic/spam';
 
 /**
@@ -15,7 +15,7 @@ export function useSpamFlags(numbers: string[]): (number: string) => boolean {
     let alive = true;
     Native.spamNumbers(list)
       .then(r => alive && setFlagged(new Set(r.map(numberKey))))
-      .catch(() => {});
+      .catch(quiet);
     return () => {
       alive = false;
     };

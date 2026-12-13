@@ -4,7 +4,7 @@ import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {DataProvider} from './data';
 import {DialProvider} from './dialing';
 import {useCallState} from './calls';
-import {CALL_STATE, CallUi, Native, onNative} from './native';
+import {CALL_STATE, CallUi, Native, onNative, quiet} from './native';
 import {P} from './permissions';
 import {loadPrefs, setPref, usePrefs} from './prefs';
 import {useTheme} from './theme';
@@ -265,7 +265,7 @@ function LiveCall({ui}: {ui: CallUi}) {
         <Tap
           onPress={() => {
             Native.vibrate();
-            Native.hangUp().catch(() => {});
+            Native.hangUp().catch(quiet);
           }}
           accessibilityRole="button"
           accessibilityLabel={ringing ? 'Decline' : 'End call'}

@@ -3,7 +3,7 @@ import {Text, View} from 'react-native';
 import {ActionSheet, Cell, Confirm, Glass, Group, Segmented} from '../components/ui';
 import {Icon} from '../components/Icon';
 import {useData} from '../data';
-import {Native, RecordingFile} from '../native';
+import {Native, RecordingFile, quiet} from '../native';
 import {usePrefs} from '../prefs';
 import {formatNumber} from '../logic/dial';
 import {formatBytes, formatDateTime} from '../logic/format';
@@ -29,7 +29,7 @@ export function RecordingsCard() {
   const [files, setFiles] = useState<RecordingFile[]>([]);
   const [menu, setMenu] = useState<RecordingFile | null>(null);
   const [del, setDel] = useState<RecordingFile | null>(null);
-  const load = useCallback(() => Native.recordings().then(setFiles).catch(() => {}), []);
+  const load = useCallback(() => Native.recordings().then(setFiles).catch(quiet), []);
   useEffect(() => {
     load();
   }, [load]);
@@ -45,7 +45,7 @@ export function RecordingsCard() {
             selected={keep}
             onSelect={i => {
               set('retention_days', RETENTION[i][1]);
-              Native.purgeRecordings().then(load).catch(() => {});
+              Native.purgeRecordings().then(load).catch(quiet);
             }}
           />
         </View>

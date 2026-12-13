@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {AudioState, CallUi, EndedCall, Native, onNative} from './native';
+import {AudioState, CallUi, EndedCall, Native, onNative, quiet} from './native';
 
 /** Live call / audio / ended / recording state mirrored from the native CallManager. */
 export function useCallState() {
@@ -21,10 +21,10 @@ export function useCallState() {
       onNative<EndedCall>('callEnded', v => { live.ended = true; setEnded(v); }),
       onNative<boolean>('recording', v => { live.rec = true; setRecording(v === true); }),
     ];
-    Native.callState().then(v => alive && !live.ui && setUi(v)).catch(() => {});
-    Native.callAudio().then(v => alive && !live.audio && setAudio(v)).catch(() => {});
-    Native.ended().then(v => alive && !live.ended && setEnded(v)).catch(() => {});
-    Native.isRecording().then(v => alive && !live.rec && setRecording(v)).catch(() => {});
+    Native.callState().then(v => alive && !live.ui && setUi(v)).catch(quiet);
+    Native.callAudio().then(v => alive && !live.audio && setAudio(v)).catch(quiet);
+    Native.ended().then(v => alive && !live.ended && setEnded(v)).catch(quiet);
+    Native.isRecording().then(v => alive && !live.rec && setRecording(v)).catch(quiet);
     return () => {
       alive = false;
       offs.forEach(o => o());
