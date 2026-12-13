@@ -4,6 +4,7 @@ import {
   CALL_INCOMING, CALL_MISSED, CallEntry, bucketOf, groupCalls, isMissed, sameCaller, toRows,
 } from '../src/logic/recents';
 import {ContactEntry, ContactIndex, toPeople} from '../src/logic/contacts';
+import {isPromoNumber} from '../src/logic/spam';
 import {toCsv} from '../src/logic/csv';
 import {cleanReleaseNotes} from '../src/logic/releaseNotes';
 
@@ -144,5 +145,14 @@ describe('release notes', () => {
     expect(cleanReleaseNotes('')).toBe('');
     expect(cleanReleaseNotes('Faster start-up')).toBe('Faster start-up');
     expect(cleanReleaseNotes('See [the guide](https://example.com/g)')).toBe('See the guide');
+  });
+});
+
+describe('spam', () => {
+  test('140 series is promotional', () => {
+    for (const n of ['1409876543', '+911409876543', '01409876543', '+91 140-987-6543']) expect(isPromoNumber(n)).toBe(true);
+  });
+  test('normal numbers are not', () => {
+    for (const n of ['9876543210', '+919876543210', '1600123456', '08012345678', '100', '', null]) expect(isPromoNumber(n)).toBe(false);
   });
 });

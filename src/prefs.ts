@@ -13,6 +13,8 @@ export const PREF_DEFAULTS = {
   flash_ring: false,
   flip_silence: false,
   keep_screen: false,
+  block_spam: true,
+  silence_unknown: false,
   big_buttons: false,
   speak_caller: false,
   retention_days: 0,

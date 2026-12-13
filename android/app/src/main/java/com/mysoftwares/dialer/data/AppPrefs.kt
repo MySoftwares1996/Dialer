@@ -25,6 +25,12 @@ object AppPrefs {
     fun defaultSimId(ctx: Context): String? = p(ctx).getString("default_sim", null)
     fun setDefaultSimId(ctx: Context, id: String?) = p(ctx).edit().putString("default_sim", id).apply()
 
+    /** Reject promotional (telemarketer) calls before they ring. */
+    fun blockSpam(ctx: Context) = p(ctx).getBoolean("block_spam", true)
+
+    /** Ring silently for callers who are not saved contacts. */
+    fun silenceUnknown(ctx: Context) = p(ctx).getBoolean("silence_unknown", false)
+
     /** Dial-pad feedback. */
     fun dialTones(ctx: Context) = p(ctx).getBoolean("dial_tones", true)
     fun setDialTones(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("dial_tones", v).apply()

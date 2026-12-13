@@ -17,6 +17,7 @@ import {Palette, useTheme} from '../theme';
 import {ContactIndex} from '../logic/contacts';
 import {formatNumber, digitsOnly, isBlankNumber} from '../logic/dial';
 import {formatDuration, relativeTime} from '../logic/format';
+import {isPromoNumber} from '../logic/spam';
 import {CallEntry, CallGroup, bucketOf, groupCalls, isMissed, toRows, typeLabel} from '../logic/recents';
 
 interface Who {
@@ -253,8 +254,8 @@ const CallRow = memo(function CallRow({
           subtitle={
             <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 2}}>
               <CallTypeIcon type={c.type} size={14} />
-              <Text style={{color: missed ? t.missed : t.sub, fontSize: 13.5, marginLeft: 4, flexShrink: 1}} numberOfLines={1}>
-                {who.name && has ? formatNumber(c.number) : typeLabel(c.type)}
+              <Text style={{color: missed ? t.missed : !who.name && isPromoNumber(c.number) ? t.orange : t.sub, fontSize: 13.5, marginLeft: 4, flexShrink: 1}} numberOfLines={1}>
+                {who.name && has ? formatNumber(c.number) : !who.name && isPromoNumber(c.number) ? 'Suspected telemarketer' : typeLabel(c.type)}
               </Text>
             </View>
           }

@@ -87,6 +87,16 @@
             </intent-filter>
         </service>
 
+        <!-- Rejects promotional calls before they ring. -->
+        <service
+            android:name=".call.SpamScreeningService"
+            android:exported="true"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".recording.RecordingService"
             android:exported="false"

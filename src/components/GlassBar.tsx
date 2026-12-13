@@ -6,7 +6,7 @@ import {Tap} from './Tap';
 import {Glass} from './glass';
 
 /** Bottom padding for scrolling screens so their last row can scroll clear of the floating bar. */
-export const BAR_SPACE = 100;
+export const BAR_SPACE = 132; // the floating bar plus room, so the last row can scroll clear of it
 
 const FULL_H = 66;
 const MINI_H = 52;
