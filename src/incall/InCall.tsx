@@ -604,9 +604,9 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
           </View>
         ) : null}
 
-        <View style={{flexDirection: 'row', justifyContent: 'center', marginTop: 34, gap: 18}}>
+        <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 34, columnGap: 14, rowGap: 22}}>
           {buttons.map(b => (
-            <RoundBtn key={b.label} icon={b.icon} label={b.label} tone={b.tone} glow={b.tone === 'green'} size={60} iconColor={W} captionColor={W} onPress={() => { hold(); b.onPress(); }} />
+            <RoundBtn key={b.label} icon={b.icon} label={b.label} tone={b.tone} glow={b.tone === 'green'} size={58} iconColor={W} captionColor={W} onPress={() => { hold(); b.onPress(); }} />
           ))}
         </View>
         {!held ? <Text style={{color: DIM, fontSize: 13, textAlign: 'center', marginTop: 26}}>{`Closing in ${left}s · tap to keep open`}</Text> : null}
