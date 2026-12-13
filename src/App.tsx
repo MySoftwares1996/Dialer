@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {memo, useCallback, useEffect, useRef, useState} from 'react';
 import {Animated, BackHandler, Easing, StatusBar, Text, View, useWindowDimensions} from 'react-native';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {DataProvider} from './data';
@@ -14,15 +14,21 @@ import {BarTab, useGlassBar} from './components/GlassBar';
 import {Aurora, IconBtn, LargeTitle} from './components/ui';
 import {topInset} from './components/insets';
 import {ContactUIProvider, useContactUI} from './contacts/ContactUI';
-import {FavouritesScreen} from './screens/Favourites';
-import {RecentsScreen} from './screens/Recents';
-import {ContactsScreen} from './screens/Contacts';
-import {KeypadScreen} from './screens/Keypad';
+import {FavouritesScreen as FavouritesBase} from './screens/Favourites';
+import {RecentsScreen as RecentsBase} from './screens/Recents';
+import {ContactsScreen as ContactsBase} from './screens/Contacts';
+import {KeypadScreen as KeypadBase} from './screens/Keypad';
 import {PAGE_TITLES, SettingsPage, SettingsScreen} from './screens/Settings';
 import {Welcome} from './screens/Welcome';
 import {formatNumber, isBlankNumber} from './logic/dial';
 import {elapsedSec, formatElapsed} from './logic/format';
 import {useData} from './data';
+
+// Memoised so the tab bar shrinking/growing (which re-renders this component) never re-renders the lists.
+const FavouritesScreen = memo(FavouritesBase);
+const RecentsScreen = memo(RecentsBase);
+const ContactsScreen = memo(ContactsBase);
+const KeypadScreen = memo(KeypadBase);
 
 /** Must match MainActivity.TAB_* (notifications open a tab by number). */
 export const TAB = {FAVOURITES: 0, RECENTS: 1, CONTACTS: 2, KEYPAD: 3, SETTINGS: 4, BLOCKED: 5};
@@ -106,6 +112,7 @@ function Main({dial, tab}: LaunchProps) {
   const latest = useRef({go, openSettings, back, settings, current});
   latest.current = {go, openSettings, back, settings, current};
   const select = useCallback((id: number) => latest.current.go(id), []);
+  const openContacts = useCallback(() => latest.current.go(TAB.CONTACTS), []);
   const {bar, scope} = useGlassBar(NAV, current, select);
 
   useEffect(() => {
@@ -160,7 +167,7 @@ function Main({dial, tab}: LaunchProps) {
   const screen = (id: number) => {
     switch (id) {
       case TAB.FAVOURITES:
-        return <FavouritesScreen onOpenContacts={() => go(TAB.CONTACTS)} />;
+        return <FavouritesScreen onOpenContacts={openContacts} />;
       case TAB.CONTACTS:
         return <ContactsScreen />;
       case TAB.KEYPAD:

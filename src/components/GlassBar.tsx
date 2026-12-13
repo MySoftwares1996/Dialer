@@ -84,12 +84,14 @@ export function useGlassBar(tabs: BarTab[], current: number, onSelect: (id: numb
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setMode]);
 
-  const scope = useCallback(
-    (id: number, child: React.ReactNode) => (
-      <BarContext.Provider value={{onScroll: scrollFor[id], searchSeq: search.tab === id ? search.seq : 0}}>{child}</BarContext.Provider>
-    ),
-    [scrollFor, search],
-  );
+  // One stable context value per tab, so a bar re-render never re-renders the list inside it.
+  const values = useMemo(() => {
+    const map: Record<number, BarCtx> = {};
+    for (const tab of tabs) map[tab.id] = {onScroll: scrollFor[tab.id], searchSeq: search.tab === tab.id ? search.seq : 0};
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollFor, search]);
+  const scope = useCallback((id: number, child: React.ReactNode) => <BarContext.Provider value={values[id]}>{child}</BarContext.Provider>, [values]);
 
   const cur = tabs.find(x => x.id === current) ?? tabs[0];
   const openSearch = () => {
