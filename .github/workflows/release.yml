@@ -15,6 +15,10 @@ on:
         description: "Build and test only: nothing is published (the APK is kept as a run artifact)"
         type: boolean
         default: false
+      emulator:
+        description: "Also start the app on an Android emulator and print screenshots + errors into the job log (never publishes)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -85,11 +89,12 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         working-directory: android
         run: >
-          ./gradlew testDebugUnitTest assembleRelease bundleRelease
+          ./gradlew testDebugUnitTest assembleRelease
           -PversionName=${{ steps.v.outputs.name }}
           -PversionCode=${{ steps.v.outputs.code }}
           -PupdateRepo=${{ github.repository }}
-          --stacktrace
+          -PreactNativeArchitectures=${{ github.event.inputs.emulator == 'true' && 'x86_64' || 'arm64-v8a,armeabi-v7a' }}
+          --build-cache --stacktrace
 
       - name: Stage release assets
         env:
@@ -99,7 +104,6 @@ jobs:
           mkdir -p dist
           APK="dist/Dialer-${{ steps.v.outputs.name }}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$APK"
-          cp android/app/build/outputs/bundle/release/app-release.aab "dist/Dialer-${{ steps.v.outputs.name }}.aab"
           (cd dist && sha256sum "$(basename "$APK")" > "$(basename "$APK").sha256")
           # Refuse to publish an APK that isn't signed with the release key: installed apps would reject it as an update.
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
@@ -111,15 +115,33 @@ jobs:
           ls -l dist
 
       - name: Keep the build (dry run)
-        if: github.event.inputs.dry_run == 'true'
+        if: github.event.inputs.dry_run == 'true' && github.event.inputs.emulator != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Dialer-${{ steps.v.outputs.name }}-dry-run
           path: dist/*.apk
           retention-days: 7
 
+      # Starts the signed APK on an emulator as the default phone app, opens each tab, and prints the screenshots
+      # (PNG as base64 between ::group:: lines) and any crash or JS error into this job's log.
+      - name: Enable KVM
+        if: github.event.inputs.emulator == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Run on an emulator
+        if: github.event.inputs.emulator == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash .github/scripts/emulator-check.sh dist/Dialer-${{ steps.v.outputs.name }}.apk
+
       - name: Publish GitHub Release
-        if: github.event.inputs.dry_run != 'true'
+        if: github.event.inputs.dry_run != 'true' && github.event.inputs.emulator != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

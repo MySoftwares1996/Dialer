@@ -210,6 +210,7 @@ object CallManager {
      * single tap on the red button is enough.
      */
     fun hangUp() {
+        com.mysoftwares.dialer.diag.AppLog.log("call", "End pressed: " + (service?.calls ?: calls).joinToString { "state=${it.state}${if (it.parent != null) " child" else ""}" })
         val all = (service?.calls ?: calls).filter { it.parent == null && isLive(it) }
         val targets = all.filter { it.state == Call.STATE_RINGING }.ifEmpty {
             all.filter { it.state != Call.STATE_HOLDING }.ifEmpty { all }
@@ -219,6 +220,7 @@ object CallManager {
     }
 
     private fun end(c: Call) {
+        com.mysoftwares.dialer.diag.AppLog.log("call", "ending call in state ${c.state}")
         runCatching { if (c.state == Call.STATE_RINGING) c.reject(false, null) else c.disconnect() }
             .onFailure { Log.w(TAG, "end call failed", it) }
     }

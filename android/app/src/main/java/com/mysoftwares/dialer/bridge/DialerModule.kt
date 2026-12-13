@@ -221,7 +221,9 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     @ReactMethod fun openContactAction(dataId: Double, mime: String, promise: Promise) = launch(promise) {
         // The app's own screen for that action first; for a chat, its web link as a second way in.
         val intents = withContext(Dispatchers.IO) { ContactStore.actionIntents(rc, dataId.toLong(), mime) }
-        intents.any { open(it) }
+        val ok = intents.any { open(it) }
+        com.mysoftwares.dialer.diag.AppLog.log("action", "open $mime: " + if (ok) "opened" else "no app took it (${intents.size} tried)")
+        ok
     }
 
     @ReactMethod fun getContactAccounts(promise: Promise) = launch(promise) {
@@ -508,6 +510,13 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
             .put("repo", BuildConfig.UPDATE_REPO).put("sdk", Build.VERSION.SDK_INT).toString()
     }
 
+    @ReactMethod fun appLog(tag: String, msg: String, promise: Promise) = sync(promise) { com.mysoftwares.dialer.diag.AppLog.log(tag, msg); true }
+    @ReactMethod fun getAppLog(promise: Promise) = io(promise) { com.mysoftwares.dialer.diag.AppLog.tail(rc) }
+    @ReactMethod fun clearAppLog(promise: Promise) = io(promise) { com.mysoftwares.dialer.diag.AppLog.clear(rc); true }
+    @ReactMethod fun shareAppLog(promise: Promise) = sync(promise) {
+        val f = com.mysoftwares.dialer.diag.AppLog.file(rc)
+        if (f.isFile) { share(fileUri(f), "text/plain"); true } else false
+    }
     @ReactMethod fun getLastCrash(promise: Promise) = io(promise) { CrashLog.last(rc) }
     @ReactMethod fun clearCrash(promise: Promise) = io(promise) { CrashLog.clear(rc); true }
     @ReactMethod fun shareCrash(promise: Promise) = sync(promise) {

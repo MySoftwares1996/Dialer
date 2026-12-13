@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Runs on a booted emulator: installs the APK, makes it the phone app, opens every tab, and prints
+# screenshots (base64 PNG) plus crashes/JS errors into the log. Exits non-zero if the app crashed.
+set -u
+APK="$1"
+PKG=com.mysoftwares.dialer
+adb wait-for-device
+adb shell wm size 540x960
+adb shell wm density 200
+adb install -r "$APK" || { echo "::error::install failed"; exit 1; }
+for p in READ_CONTACTS WRITE_CONTACTS READ_CALL_LOG WRITE_CALL_LOG CALL_PHONE READ_PHONE_STATE POST_NOTIFICATIONS; do
+  adb shell pm grant $PKG android.permission.$p 2>/dev/null
+done
+adb shell cmd role add-role-holder android.app.role.DIALER $PKG --user 0 || echo "could not make it the default phone app"
+adb logcat -c
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 25
+
+shot() {
+  adb exec-out screencap -p > "/tmp/$1.png"
+  echo "::group::screenshot $1 ($(wc -c < /tmp/$1.png) bytes)"
+  base64 -w0 "/tmp/$1.png"; echo
+  echo "::endgroup::"
+}
+shot start
+W=540
+Y=866
+for i in 0 1 2 3; do
+  adb shell input tap $(( W * (2 * i + 1) / 8 )) $Y
+  sleep 4
+  shot "tab$i"
+done
+
+echo "::group::errors"
+adb logcat -d -s AndroidRuntime:E ReactNativeJS:E ReactNative:E 'Dialer.*:I' '*:F' | tail -150
+echo "::endgroup::"
+if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
+  echo "::error::the app crashed on the emulator"; exit 1
+fi
+adb shell pidof $PKG >/dev/null || { echo "::error::the app is not running"; exit 1; }

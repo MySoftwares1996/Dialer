@@ -22,6 +22,8 @@ class SpamScreeningService : CallScreeningService() {
             if (details.callDirection == Call.Details.DIRECTION_INCOMING) {
                 val number = details.handle?.takeIf { it.scheme == "tel" }?.schemeSpecificPart
                 val saved = number != null && isSaved(number)
+                val verdict = if (saved) "saved contact" else SpamFilter.classify(this, number).name
+                com.mysoftwares.dialer.diag.AppLog.log("screen", "incoming call: $verdict")
                 when {
                     saved -> Unit
                     AppPrefs.blockSpam(this) && SpamFilter.classify(this, number) != SpamFilter.Kind.NONE ->

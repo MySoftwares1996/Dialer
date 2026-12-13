@@ -37,6 +37,8 @@ class MainApplication : Application(), ReactApplication {
     super.onCreate()
     SoLoader.init(this, OpenSourceMergedSoMapping)
     com.mysoftwares.dialer.diag.CrashLog.install(this)
+    com.mysoftwares.dialer.diag.AppLog.init(this)
+    com.mysoftwares.dialer.diag.AppLog.log("app", "started ${BuildConfig.VERSION_NAME}")
     com.mysoftwares.dialer.update.UpdateScheduler.schedule(this)
     Thread { com.mysoftwares.dialer.recording.RecordingRetention.purge(this) }.start()
     if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) {

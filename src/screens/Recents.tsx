@@ -310,7 +310,7 @@ function CallMenu({
         who.contactId != null
           ? {label: 'Open Contact', icon: 'person', onPress: () => onInfo(g), divider: true}
           : {label: 'Add to Contacts', icon: 'userPlus', onPress: () => contactUI.offerAdd(c.number), divider: true},
-        {label: 'Block Caller', icon: 'block', destructive: true, onPress: () => onBlock(c.number), divider: true},
+        {label: 'Report Spam & Block', icon: 'block', destructive: true, onPress: () => onBlock(c.number), divider: true},
         {label: 'Delete from Recents', icon: 'trash', destructive: true, onPress: () => onDelete(g)},
       ]
     : [

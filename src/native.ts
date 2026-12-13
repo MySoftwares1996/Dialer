@@ -170,6 +170,11 @@ export const Native = {
   openInstallSettings: () => N.openInstallSettings() as Promise<boolean>,
 
   version: async () => parse<VersionInfo>(await N.getVersionInfo()),
+  /** Adds a line to the on-phone activity log (Settings > About > Diagnostics). Never throws. */
+  log: (tag: string, msg: string) => { try { N.appLog(tag, msg).catch(() => {}); } catch {} },
+  activityLog: () => N.getAppLog() as Promise<string>,
+  clearActivityLog: () => N.clearAppLog() as Promise<boolean>,
+  shareActivityLog: () => N.shareAppLog() as Promise<boolean>,
   lastCrash: () => N.getLastCrash() as Promise<string | null>,
   clearCrash: () => N.clearCrash() as Promise<boolean>,
   shareCrash: () => N.shareCrash() as Promise<boolean>,

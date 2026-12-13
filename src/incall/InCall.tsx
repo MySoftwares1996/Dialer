@@ -177,6 +177,12 @@ function useSize() {
 
 // ——— Ringing ———
 
+/** Ends (or declines) the call; the press is logged so a failure can be traced from the activity log. */
+function endCall() {
+  Native.log('ui', 'End/Decline tapped');
+  Native.hangUp().catch(e => Native.log('ui', `hangUp failed: ${e instanceof Error ? e.message : e}`));
+}
+
 function Ringing({ui}: {ui: CallUi}) {
   const size = useSize() + 4;
   const [locked, setLocked] = useState(false);
@@ -195,7 +201,7 @@ function Ringing({ui}: {ui: CallUi}) {
   const send = async (text: string) => {
     if (!(await Native.hasPermission(P.SEND_SMS)) && !(await ask(P.SEND_SMS))) {
       toast('SMS permission denied — the call was declined without a message.');
-      Native.hangUp().catch(() => {});
+      endCall();
       return;
     }
     Native.rejectWithMessage(text).catch(() => {});
@@ -204,7 +210,7 @@ function Ringing({ui}: {ui: CallUi}) {
     Native.remindLater(ui.number, ui.name, minutes)
       .then(() => toast(minutes >= 60 ? 'Reminder set for 1 hour' : `Reminder set for ${minutes} minutes`))
       .catch(() => toast("Couldn't set a reminder."));
-    Native.hangUp().catch(() => {});
+    endCall();
   };
 
   const small = (icon: IconName, label: string, onPress: () => void, red?: boolean) => (
@@ -241,13 +247,13 @@ function Ringing({ui}: {ui: CallUi}) {
         <View style={{flexDirection: 'row', justifyContent: 'center', marginBottom: 34}}>
           {small('clock', 'Remind Me', () => setRemind(true))}
           {has ? small('messageFill', 'Message', () => setReply(true)) : null}
-          {locked ? small('endFill', 'Decline', () => Native.hangUp().catch(() => {}), true) : null}
+          {locked ? small('endFill', 'Decline', () => endCall(), true) : null}
         </View>
         {locked ? (
           <SlideToAnswer onDone={() => Native.answer().catch(() => {})} />
         ) : (
           <View style={{flexDirection: 'row', justifyContent: 'space-evenly'}}>
-            <RoundBtn icon="endFill" label="Decline" tone="red" glow size={size} iconColor={W} captionColor={W} onPress={() => Native.hangUp().catch(() => {})} />
+            <RoundBtn icon="endFill" label="Decline" tone="red" glow size={size} iconColor={W} captionColor={W} onPress={() => endCall()} />
             <RoundBtn icon="phoneFill" label="Accept" tone="green" glow size={size} iconColor={W} captionColor={W} onPress={() => Native.answer().catch(() => {})} />
           </View>
         )}
@@ -457,7 +463,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       ))}
     </View>
   );
-  const end = <RoundBtn icon="endFill" label="End" tone="red" glow caption={false} size={size + 4} iconColor={W} onPress={() => Native.hangUp().catch(() => {})} />;
+  const end = <RoundBtn icon="endFill" label="End" tone="red" glow caption={false} size={size + 4} iconColor={W} onPress={() => endCall()} />;
 
   return (
     <View style={{flex: 1, flexDirection: landscape ? 'row' : 'column', justifyContent: 'space-between'}}>
@@ -509,7 +515,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
             {p.canDrop ? <Tap onPress={() => Native.dropParticipant(p.key).catch(() => {})} style={{padding: 8}}><Text style={{color: DARK.red, fontSize: 15, fontWeight: '600'}}>Remove</Text></Tap> : null}
           </View>
         ))}
-        <Tap onPress={() => { setPeople(false); Native.hangUp().catch(() => {}); }} style={{paddingVertical: 14}}>
+        <Tap onPress={() => { setPeople(false); endCall(); }} style={{paddingVertical: 14}}>
           <Text style={{color: DARK.red, fontSize: 16, fontWeight: '600'}}>End Call for Everyone</Text>
         </Tap>
       </Sheet>
@@ -561,6 +567,12 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
     buttons.push({icon: 'phoneFill', label: 'Call Back', tone: 'green', onPress: () => { Native.clearEnded().catch(() => {}); Native.placeCall(e.number, e.simId).catch(() => {}); }});
     buttons.push({icon: 'messageFill', label: 'Message', tone: 'dark', onPress: () => Native.sendSms(e.number).catch(() => {})});
     if (!e.name && !locked) buttons.push({icon: 'userPlus', label: 'Add', tone: 'dark', onPress: () => contactUI.offerAdd(e.number)});
+    if (!e.name && !locked) {
+      buttons.push({
+        icon: 'block', label: 'Report Spam', tone: 'dark',
+        onPress: async () => toast((await Native.block(e.number).catch(() => false)) ? 'Reported and blocked' : "Couldn't block. Make Dialer your phone app first."),
+      });
+    }
   }
   buttons.push({icon: 'close', label: 'Close', tone: 'dark', onPress: close});
 
