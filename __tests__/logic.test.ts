@@ -4,7 +4,7 @@ import {
   CALL_INCOMING, CALL_MISSED, CallEntry, bucketOf, groupCalls, isMissed, sameCaller, toRows,
 } from '../src/logic/recents';
 import {ContactEntry, ContactIndex, toPeople} from '../src/logic/contacts';
-import {isPromoNumber} from '../src/logic/spam';
+import {isPromoNumber, spamReportUrl} from '../src/logic/spam';
 import {toCsv} from '../src/logic/csv';
 import {cleanReleaseNotes} from '../src/logic/releaseNotes';
 
@@ -154,5 +154,10 @@ describe('spam', () => {
   });
   test('normal numbers are not', () => {
     for (const n of ['9876543210', '+919876543210', '1600123456', '08012345678', '100', '', null]) expect(isPromoNumber(n)).toBe(false);
+  });
+  test('report link carries the number only in the pre-filled page', () => {
+    const u = spamReportUrl('me/Dialer', '+91 98765 43210');
+    expect(u.startsWith('https://github.com/me/Dialer/issues/new?')).toBe(true);
+    expect(decodeURIComponent(u)).toContain('+91 98765 43210');
   });
 });

@@ -18,6 +18,7 @@ import {ContactIndex} from '../logic/contacts';
 import {formatNumber, digitsOnly, isBlankNumber} from '../logic/dial';
 import {formatDuration, relativeTime} from '../logic/format';
 import {useSpamFlags} from '../spamFlags';
+import {spamReportUrl} from '../logic/spam';
 import {CallEntry, CallGroup, bucketOf, groupCalls, isMissed, toRows, typeLabel} from '../logic/recents';
 
 interface Who {
@@ -311,6 +312,13 @@ function CallMenu({
           ? {label: 'Open Contact', icon: 'person', onPress: () => onInfo(g), divider: true}
           : {label: 'Add to Contacts', icon: 'userPlus', onPress: () => contactUI.offerAdd(c.number), divider: true},
         {label: 'Report Spam & Block', icon: 'block', destructive: true, onPress: () => onBlock(c.number), divider: true},
+        {
+          label: 'Share with Community List', icon: 'share',
+          onPress: async () => {
+            const v = await Native.version().catch(() => null);
+            if (v) Native.openUrl(spamReportUrl(v.repo, c.number)).catch(() => {});
+          },
+        },
         {label: 'Delete from Recents', icon: 'trash', destructive: true, onPress: () => onDelete(g)},
       ]
     : [

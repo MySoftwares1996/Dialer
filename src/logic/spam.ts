@@ -21,3 +21,13 @@ export function numberKey(number: string): string {
   if (d.length === 11 && d.startsWith('0')) return d.slice(1);
   return d;
 }
+
+/**
+ * A pre-filled "new issue" page for sharing a spam number with the community list. Opened only when the user
+ * chooses it; the number is not sent anywhere until they press Submit on that page.
+ */
+export function spamReportUrl(repo: string, number: string): string {
+  const title = `Spam number: ${number}`;
+  const body = `Please add this number to spam-list/spam.txt:\n\n${number}\n\nWhat kind of calls? (sales, scam, ...):`;
+  return `https://github.com/${repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}&labels=spam`;
+}
