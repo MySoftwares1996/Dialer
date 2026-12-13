@@ -12,6 +12,15 @@ for p in READ_CONTACTS WRITE_CONTACTS READ_CALL_LOG WRITE_CALL_LOG CALL_PHONE RE
   adb shell pm grant $PKG android.permission.$p 2>/dev/null
 done
 adb shell cmd role add-role-holder android.app.role.DIALER $PKG --user 0 || echo "could not make it the default phone app"
+# Sample data so the lists and the contact page have something to show.
+adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n: >/dev/null
+RAW=$(adb shell content query --uri content://com.android.contacts/raw_contacts --projection _id | head -1 | sed 's/.*_id=\([0-9]*\).*/\1/')
+adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:"Rami Reddy" --bind data2:s:Rami --bind data3:s:Reddy >/dev/null
+adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:"+918466086082" --bind data2:i:2 >/dev/null
+NOW=$(( $(date +%s) * 1000 ))
+for k in 1 2 3; do
+  adb shell content insert --uri content://call_log/calls --bind number:s:+918466086082 --bind type:i:$(( k % 3 + 1 )) --bind date:l:$(( NOW - k * 3600000 )) --bind duration:i:$(( k * 70 )) >/dev/null
+done
 adb logcat -c
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 25
@@ -30,6 +39,30 @@ for i in 0 1 2 3; do
   sleep 4
   shot "tab$i"
 done
+
+# Contact page: the first contact in the list.
+adb shell input tap 270 265
+sleep 4
+shot contact
+adb shell input swipe 270 700 270 250 400
+sleep 2
+shot contact2
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 4
+adb shell input tap $(( W * 5 / 8 )) $Y
+sleep 3
+# Settings: the gear at the top right, then scroll down the page.
+adb shell input tap 497 68
+sleep 4
+shot settings
+adb shell input swipe 270 750 270 250 400
+sleep 2
+shot settings2
+adb shell input swipe 270 750 270 250 400
+sleep 2
+shot settings3
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
+sleep 3
 
 # A simulated incoming call: ringing screen, then answered (active call), then hung up (call summary).
 adb emu gsm call 5551234567 || echo "could not simulate a call"
