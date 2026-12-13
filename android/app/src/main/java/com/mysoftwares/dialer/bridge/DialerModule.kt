@@ -410,11 +410,18 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         true
     }
 
-    /** A short buzz (used when ending a call). Unlike keyboard haptics, it does not depend on the touch-feedback setting. */
+    /** A strong double buzz (used when ending a call). Unlike keyboard haptics, it does not depend on the touch-feedback setting. */
     @ReactMethod fun vibrate(ms: Int, promise: Promise) = sync(promise) {
         val v = rc.getSystemService(android.os.Vibrator::class.java)
         if (v != null && v.hasVibrator()) {
-            v.vibrate(android.os.VibrationEffect.createOneShot(ms.toLong().coerceIn(10, 200), android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+            // Two strong pulses at full strength (where the motor allows it) so it is felt even through a case or a pocket.
+            val on = ms.toLong().coerceIn(10, 400)
+            val effect = if (v.hasAmplitudeControl()) {
+                android.os.VibrationEffect.createWaveform(longArrayOf(0, on, 70, on), intArrayOf(0, 255, 0, 255), -1)
+            } else {
+                android.os.VibrationEffect.createWaveform(longArrayOf(0, on, 70, on), -1)
+            }
+            v.vibrate(effect)
         }
         true
     }
