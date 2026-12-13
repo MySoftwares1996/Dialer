@@ -10,6 +10,8 @@ export function Tap({style, children, scaleTo = 0.94, ...rest}: PressableProps &
   const to = (v: number) => Animated.spring(scale, {toValue: v, useNativeDriver: true, speed: 40, bounciness: v === 1 ? 6 : 0}).start();
   return (
     <Pressable
+      hitSlop={6}
+      pressRetentionOffset={{top: 24, bottom: 24, left: 24, right: 24}}
       {...rest}
       onPressIn={e => {
         to(scaleTo);
