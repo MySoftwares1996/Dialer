@@ -28,6 +28,9 @@ object AppPrefs {
     /** Reject promotional (telemarketer) calls before they ring. */
     fun blockSpam(ctx: Context) = p(ctx).getBoolean("block_spam", true)
 
+    /** Also check numbers against the downloaded community spam list. */
+    fun communitySpam(ctx: Context) = p(ctx).getBoolean("community_spam", true)
+
     /** Ring silently for callers who are not saved contacts. */
     fun silenceUnknown(ctx: Context) = p(ctx).getBoolean("silence_unknown", false)
 

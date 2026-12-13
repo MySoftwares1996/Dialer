@@ -1,0 +1,6 @@
+# Community spam list. Dialer downloads this file about once a day and checks numbers on the phone,
+# so none of your numbers are ever sent anywhere. One entry per line:
+#   9876543210     a number (any format; +91, 0 and spaces are ignored)
+#   140*           everything that starts with these digits (a prefix, with a trailing *)
+# Lines starting with # are comments. Add numbers by editing this file in the repo.
+140*

@@ -6,6 +6,8 @@ import android.telecom.Call
 import android.telecom.CallScreeningService
 import com.mysoftwares.dialer.data.AppPrefs
 import com.mysoftwares.dialer.data.SpamFilter
+import com.mysoftwares.dialer.data.SpamList
+import com.mysoftwares.dialer.data.classify
 
 /**
  * Looks at every incoming call before it rings. Promotional numbers are rejected (and stay in Recents);
@@ -15,13 +17,14 @@ import com.mysoftwares.dialer.data.SpamFilter
 class SpamScreeningService : CallScreeningService() {
     override fun onScreenCall(details: Call.Details) {
         val answer = CallResponse.Builder()
+        SpamList.refreshIfStale(this)
         try {
             if (details.callDirection == Call.Details.DIRECTION_INCOMING) {
                 val number = details.handle?.takeIf { it.scheme == "tel" }?.schemeSpecificPart
                 val saved = number != null && isSaved(number)
                 when {
                     saved -> Unit
-                    AppPrefs.blockSpam(this) && SpamFilter.kindOf(number) != SpamFilter.Kind.NONE ->
+                    AppPrefs.blockSpam(this) && SpamFilter.classify(this, number) != SpamFilter.Kind.NONE ->
                         answer.setDisallowCall(true).setRejectCall(true).setSkipNotification(true)
                     AppPrefs.silenceUnknown(this) -> answer.setSilenceCall(true)
                 }

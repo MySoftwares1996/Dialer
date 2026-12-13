@@ -10,7 +10,7 @@ import {toast} from '../toast';
 import {elapsedSec, formatDuration, formatElapsed} from '../logic/format';
 import {formatNumber, isBlankNumber} from '../logic/dial';
 import {describeNumber} from '../logic/number';
-import {isPromoNumber} from '../logic/spam';
+import {useSpamFlags} from '../spamFlags';
 import {initialsOf} from '../logic/contactForm';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
@@ -185,7 +185,8 @@ function Ringing({ui}: {ui: CallUi}) {
   const [custom, setCustom] = useState('');
   const has = !isBlankNumber(ui.number);
   const region = has && !ui.name ? describeNumber(ui.number) : null;
-  const promo = has && !ui.name && isPromoNumber(ui.number);
+  const isSpam = useSpamFlags(has && !ui.name ? [ui.number] : []);
+  const promo = has && !ui.name && isSpam(ui.number);
 
   useEffect(() => {
     Native.isLocked().then(setLocked).catch(() => {});
@@ -225,7 +226,7 @@ function Ringing({ui}: {ui: CallUi}) {
             <Text style={{color: DIM, fontSize: 16}}>{ui.simLabel ? `Incoming call · ${ui.simLabel}` : 'Incoming call'}</Text>
             {promo ? (
               <Capsule dot={DARK.orange}>
-                <Text style={capText}>Suspected telemarketer</Text>
+                <Text style={capText}>Suspected spam</Text>
               </Capsule>
             ) : null}
             {region && region.kind !== 'unknown' ? (

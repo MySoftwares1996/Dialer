@@ -422,7 +422,19 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
 
     private fun prefs() = rc.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    /** Which of these numbers the spam rules or the community list flag (as a JSON array of the flagged ones). */
+    @ReactMethod fun spamNumbers(numbersJson: String, promise: Promise) = io(promise) {
+        val arr = org.json.JSONArray(numbersJson)
+        JSONArray().apply {
+            for (i in 0 until arr.length()) {
+                val n = arr.getString(i)
+                if (com.mysoftwares.dialer.data.SpamFilter.classify(rc, n) != com.mysoftwares.dialer.data.SpamFilter.Kind.NONE) put(n)
+            }
+        }.toString()
+    }
+
     @ReactMethod fun getPrefs(promise: Promise) = io(promise) {
+        com.mysoftwares.dialer.data.SpamList.refreshIfStale(rc)
         JSONObject().apply { prefs().all.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) } }.toString()
     }
 

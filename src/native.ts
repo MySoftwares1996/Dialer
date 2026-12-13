@@ -146,6 +146,8 @@ export const Native = {
   remindLater: (number: string, name: string | null, minutes: number) => N.remindLater(number, name, minutes) as Promise<boolean>,
   hasPermission: (p: string) => yes(N.hasPermission(p)),
 
+  /** The numbers (of those given) that the spam rules or the community list flag. */
+  spamNumbers: async (numbers: string[]) => parse<string[]>(await N.spamNumbers(JSON.stringify(numbers))) ?? [],
   canBlock: () => yes(N.canBlockNumbers()),
   blocked: async () => parse<BlockedEntry[]>(await N.getBlocked()) ?? [],
   block: (n: string) => yes(N.blockNumber(n)),

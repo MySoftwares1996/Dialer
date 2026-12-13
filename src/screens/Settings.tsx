@@ -112,8 +112,9 @@ function CallsPage() {
           ))}
         </Group>
       ) : null}
-      <Group header="Spam" footer="Telemarketer calls (140-series numbers) are rejected before they ring and stay in Recents. Saved contacts are never blocked. Block more from a call's menu in Recents.">
+      <Group header="Spam" footer="Telemarketer (140-series) and listed spam numbers are rejected before they ring and stay in Recents. Saved contacts are never blocked. Block more from a call's menu in Recents.">
         <Toggle label="Block Promotional Calls" value={get('block_spam')} onChange={v => set('block_spam', v)} />
+        <Toggle label="Community Spam List" hint="Downloads a list of reported numbers about once a day. Your numbers are never sent anywhere." value={get('community_spam')} onChange={v => set('community_spam', v)} />
         <Toggle label="Silence Unknown Callers" hint="Numbers that are not in your contacts ring silently." value={get('silence_unknown')} onChange={v => set('silence_unknown', v)} />
       </Group>
       <Group header="When ringing">

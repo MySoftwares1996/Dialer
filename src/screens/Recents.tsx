@@ -17,7 +17,7 @@ import {Palette, useTheme} from '../theme';
 import {ContactIndex} from '../logic/contacts';
 import {formatNumber, digitsOnly, isBlankNumber} from '../logic/dial';
 import {formatDuration, relativeTime} from '../logic/format';
-import {isPromoNumber} from '../logic/spam';
+import {useSpamFlags} from '../spamFlags';
 import {CallEntry, CallGroup, bucketOf, groupCalls, isMissed, toRows, typeLabel} from '../logic/recents';
 
 interface Who {
@@ -100,6 +100,17 @@ export function RecentsScreen() {
     searchRef.current?.focus();
   }, [searchSeq]);
 
+  const unknownNumbers = useMemo(() => {
+    const out = new Set<string>();
+    for (const r of items) {
+      if (r.kind !== 'group' || out.size >= 300) continue;
+      const c = r.group.latest;
+      if (!isBlankNumber(c.number) && !resolve(c, index).name) out.add(c.number);
+    }
+    return [...out];
+  }, [items, index]);
+  const isSpam = useSpamFlags(unknownNumbers);
+
   const info = (g: CallGroup) => {
     const who = resolve(g.latest, index);
     if (who.contactId != null) contactUI.openContact(who.contactId);
@@ -175,6 +186,7 @@ export function RecentsScreen() {
                 first={item.first}
                 last={item.last}
                 who={resolve(item.group.latest, index)}
+                spam={isSpam(item.group.latest.number)}
                 onCall={call}
                 onInfo={info}
                 onMenu={setMenu}
@@ -222,9 +234,9 @@ function TodayCard({t, calls, missed, talk}: {t: Palette; calls: number; missed:
 }
 
 const CallRow = memo(function CallRow({
-  t, g, first, last, who, onCall, onInfo, onMenu, onDelete,
+  t, g, first, last, who, spam, onCall, onInfo, onMenu, onDelete,
 }: {
-  t: Palette; g: CallGroup; first: boolean; last: boolean; who: Who;
+  t: Palette; g: CallGroup; first: boolean; last: boolean; who: Who; spam: boolean;
   onCall: (n: string) => void; onInfo: (g: CallGroup) => void; onMenu: (g: CallGroup) => void; onDelete: (g: CallGroup) => void;
 }) {
   const c = g.latest;
@@ -254,8 +266,8 @@ const CallRow = memo(function CallRow({
           subtitle={
             <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 2}}>
               <CallTypeIcon type={c.type} size={14} />
-              <Text style={{color: missed ? t.missed : !who.name && isPromoNumber(c.number) ? t.orange : t.sub, fontSize: 13.5, marginLeft: 4, flexShrink: 1}} numberOfLines={1}>
-                {who.name && has ? formatNumber(c.number) : !who.name && isPromoNumber(c.number) ? 'Suspected telemarketer' : typeLabel(c.type)}
+              <Text style={{color: missed ? t.missed : !who.name && spam ? t.orange : t.sub, fontSize: 13.5, marginLeft: 4, flexShrink: 1}} numberOfLines={1}>
+                {who.name && has ? formatNumber(c.number) : !who.name && spam ? 'Suspected spam' : typeLabel(c.type)}
               </Text>
             </View>
           }
