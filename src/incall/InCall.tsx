@@ -228,6 +228,7 @@ function useSize() {
 
 /** Ends (or declines) the call; the press is logged so a failure can be traced from the activity log. */
 function endCall() {
+  Native.vibrate();
   Native.log('ui', 'End/Decline tapped');
   Native.hangUp().catch(e => Native.log('ui', `hangUp failed: ${e instanceof Error ? e.message : e}`));
 }

@@ -410,6 +410,15 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         true
     }
 
+    /** A short buzz (used when ending a call). Unlike keyboard haptics, it does not depend on the touch-feedback setting. */
+    @ReactMethod fun vibrate(ms: Int, promise: Promise) = sync(promise) {
+        val v = rc.getSystemService(android.os.Vibrator::class.java)
+        if (v != null && v.hasVibrator()) {
+            v.vibrate(android.os.VibrationEffect.createOneShot(ms.toLong().coerceIn(10, 200), android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+        true
+    }
+
     // ---------------------------------------------------------------- blocked numbers
 
     @ReactMethod fun canBlockNumbers(promise: Promise) = io(promise) { BlockedNumbers.available(rc) }

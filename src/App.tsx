@@ -256,7 +256,10 @@ function LiveCall({ui}: {ui: CallUi}) {
           <Text style={{color: ringing ? '#7DB8FF' : '#6EE39A', fontSize: 12.5, fontVariant: ['tabular-nums']}}>{status}</Text>
         </View>
         <Tap
-          onPress={() => Native.hangUp().catch(() => {})}
+          onPress={() => {
+            Native.vibrate();
+            Native.hangUp().catch(() => {});
+          }}
           accessibilityRole="button"
           accessibilityLabel={ringing ? 'Decline' : 'End call'}
           style={{width: 38, height: 38, borderRadius: 19, backgroundColor: t.red, alignItems: 'center', justifyContent: 'center'}}>
