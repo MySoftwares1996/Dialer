@@ -507,7 +507,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
 
   const btn = (icon: IconName, label: string, onPress: () => void, opts: {on?: boolean; disabled?: boolean} = {}) => (
     <View style={{width: size + 30, alignItems: 'center', marginVertical: 10}}>
-      <RoundBtn icon={icon} label={label} size={size} tone="glass" active={opts.on} activeTone="blue" disabled={opts.disabled} captionColor={INK} onPress={onPress} />
+      <RoundBtn icon={icon} label={label} size={size} tone="soft" active={opts.on} activeTone="blue" disabled={opts.disabled} captionColor={INK} onPress={onPress} />
     </View>
   );
   const [noteOpen, setNoteOpen] = useState(false);
@@ -793,7 +793,7 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
 
         <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 34, columnGap: 14, rowGap: 22}}>
           {buttons.map(b => (
-            <RoundBtn key={b.label} icon={b.icon} label={b.label} tone={b.tone === 'dark' ? 'glass' : b.tone} glow={b.tone === 'green'} size={58} captionColor={INK} onPress={() => { hold(); b.onPress(); }} />
+            <RoundBtn key={b.label} icon={b.icon} label={b.label} tone={b.tone === 'dark' ? 'soft' : b.tone} glow={b.tone === 'green'} size={58} captionColor={INK} onPress={() => { hold(); b.onPress(); }} />
           ))}
         </View>
         </Glass>

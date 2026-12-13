@@ -291,7 +291,7 @@ export function IconBtn({
   );
 }
 
-type Tone = 'glass' | 'green' | 'red' | 'white' | 'dark' | 'blue';
+type Tone = 'glass' | 'green' | 'red' | 'white' | 'dark' | 'blue' | 'soft';
 
 /** Round button with a caption underneath (contact actions, call controls). */
 export function RoundBtn({
@@ -302,7 +302,7 @@ export function RoundBtn({
 }) {
   const t = useTheme();
   const solid = active ? activeTone : tone;
-  const fg = iconColor ?? (solid === 'white' ? '#0B0B12' : solid === 'glass' ? t.text : '#fff');
+  const fg = iconColor ?? (solid === 'white' ? '#0B0B12' : solid === 'glass' || solid === 'soft' ? t.text : '#fff');
   const shape: ViewStyle = {width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden'};
   const glowColor = solid === 'green' ? t.green : solid === 'red' ? t.red : null;
   return (
@@ -312,7 +312,7 @@ export function RoundBtn({
         {solid === 'glass' ? (
           <Glass radius={size / 2} style={shape}><Icon name={icon} size={size * 0.42} color={fg} /></Glass>
         ) : (
-          <View style={[shape, {backgroundColor: solid === 'white' ? '#fff' : solid === 'dark' ? 'rgba(0,0,0,0.35)' : solid === 'blue' ? t.primary : 'transparent'}]}>
+          <View style={[shape, {backgroundColor: solid === 'white' ? '#fff' : solid === 'dark' ? 'rgba(0,0,0,0.35)' : solid === 'blue' ? t.primary : solid === 'soft' ? 'rgba(20,20,26,0.07)' : 'transparent'}]}>
             {solid === 'green' ? <Grad from="#4BE07A" to={t.greenDeep} /> : null}
             {solid === 'red' ? <Grad from="#FF5A50" to={t.redDeep} /> : null}
             <Icon name={icon} size={size * 0.42} color={fg} />
