@@ -5,6 +5,9 @@ set -u
 APK="$1"
 PKG=com.mysoftwares.dialer
 adb wait-for-device
+# Root lets the script open the (private) call screen directly.
+adb root >/dev/null 2>&1 || true
+adb wait-for-device
 adb shell wm size 540x960
 adb shell wm density 200
 adb install -r "$APK" || { echo "::error::install failed"; exit 1; }
