@@ -139,7 +139,26 @@ object CallManager {
 
     fun updateAudio(state: CallAudioState?) {
         _audio.value = state
+        if (state != null) {
+            com.mysoftwares.dialer.diag.AppLog.log(
+                "audio",
+                "route=${routeName(state.route)} available=[${routeNames(state.supportedRouteMask)}] muted=${state.isMuted}" +
+                    (state.activeBluetoothDevice?.let { " bluetooth=active" } ?: ""),
+            )
+        }
     }
+
+    private fun routeName(route: Int) = when (route) {
+        CallAudioState.ROUTE_EARPIECE -> "earpiece"
+        CallAudioState.ROUTE_BLUETOOTH -> "bluetooth"
+        CallAudioState.ROUTE_WIRED_HEADSET -> "wired headset"
+        CallAudioState.ROUTE_SPEAKER -> "speaker"
+        else -> "route $route"
+    }
+
+    private fun routeNames(mask: Int) = listOf(
+        CallAudioState.ROUTE_EARPIECE, CallAudioState.ROUTE_BLUETOOTH, CallAudioState.ROUTE_WIRED_HEADSET, CallAudioState.ROUTE_SPEAKER,
+    ).filter { mask and it != 0 }.joinToString { routeName(it) }
 
     private fun numberOf(call: Call) = call.details?.handle?.schemeSpecificPart.orEmpty()
 
@@ -277,7 +296,10 @@ object CallManager {
 
     fun setMuted(muted: Boolean) { service?.setMuted(muted) }
 
-    fun setRoute(route: Int) { service?.setAudioRoute(route) }
+    fun setRoute(route: Int) {
+        com.mysoftwares.dialer.diag.AppLog.log("audio", "route requested: ${routeName(route)}")
+        service?.setAudioRoute(route)
+    }
 
     fun sendDtmf(digit: Char) {
         val c = primary() ?: return
