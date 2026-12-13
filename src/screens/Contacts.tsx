@@ -114,7 +114,6 @@ export function ContactsScreen() {
         initialNumToRender={16}
         maxToRenderPerBatch={16}
         windowSize={11}
-        removeClippedSubviews
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         onScroll={onScroll}
