@@ -11,7 +11,7 @@ UIManager.setLayoutAnimationEnabledExperimental?.(true);
 watchJsStalls();
 
 // Two roots, one per native activity: MainActivity -> "Dialer", InCallActivity -> "InCall".
-AppRegistry.registerComponent('Dialer', props => (
+AppRegistry.registerComponent('Dialer', () => props => (
   <ErrorBoundary>
     <App {...props} />
   </ErrorBoundary>
