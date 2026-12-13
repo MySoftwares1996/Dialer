@@ -16,7 +16,9 @@ import {toast} from '../toast';
 import {Palette, useTheme} from '../theme';
 import {ContactIndex} from '../logic/contacts';
 import {formatNumber, digitsOnly, isBlankNumber} from '../logic/dial';
-import {formatDuration, relativeTime} from '../logic/format';
+import {formatDuration, listTime, relativeTime} from '../logic/format';
+import {describeNumber} from '../logic/number';
+import {recordingMatches} from '../logic/recordings';
 import {useSpamFlags} from '../spamFlags';
 import {spamReportUrl} from '../logic/spam';
 import {CallEntry, CallGroup, bucketOf, groupCalls, isMissed, toRows, typeLabel} from '../logic/recents';
@@ -36,7 +38,7 @@ function resolve(c: CallEntry, index: ContactIndex): Who {
 }
 
 const HEADERS = {today: 'Today', yesterday: 'Yesterday', earlier: 'Earlier'};
-const FILTERS = ['All', 'Missed', 'Unknown'] as const;
+const FILTERS = ['All', 'Missed', 'Unknown', 'Recorded'] as const;
 const smooth = () => LayoutAnimation.configureNext(LayoutAnimation.create(180, 'easeInEaseOut', 'opacity'));
 
 type Item = {kind: 'header'; bucket: keyof typeof HEADERS} | {kind: 'group'; group: CallGroup; first: boolean; last: boolean};
@@ -51,12 +53,22 @@ export function RecentsScreen() {
   const [filter, setFilter] = useState(0);
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query);
+  const [recs, setRecs] = useState<string[]>([]);
+  useEffect(() => {
+    Native.recordings().then(r => setRecs(r.map(x => x.name))).catch(() => {});
+  }, [recents]);
   const [menu, setMenu] = useState<CallGroup | null>(null);
   const [del, setDel] = useState<CallGroup | null>(null);
 
   const groups = useMemo(() => {
     const base = groupCalls(
-      filter === 1 ? recents.filter(r => isMissed(r.type)) : filter === 2 ? recents.filter(r => !isBlankNumber(r.number) && !index.find(r.number)) : recents,
+      filter === 1
+        ? recents.filter(r => isMissed(r.type))
+        : filter === 2
+          ? recents.filter(r => !isBlankNumber(r.number) && !index.find(r.number))
+          : filter === 3
+            ? recents.filter(r => !isBlankNumber(r.number) && recs.some(f => recordingMatches(f, r.number, r.name ?? index.find(r.number)?.name)))
+            : recents,
     );
     const q = deferred.trim();
     if (!q) return base;
@@ -65,7 +77,7 @@ export function RecentsScreen() {
       const who = resolve(g.latest, index);
       return who.name?.toLowerCase().includes(q.toLowerCase()) === true || (digits.length > 0 && digitsOnly(g.latest.number).includes(digits));
     });
-  }, [recents, filter, deferred, index]);
+  }, [recents, filter, deferred, index, recs]);
 
   const items = useMemo<Item[]>(() => {
     const rows = toRows(groups, Date.now());
@@ -81,13 +93,15 @@ export function RecentsScreen() {
     let calls = 0;
     let missed = 0;
     let talk = 0;
+    const hours = new Array<number>(24).fill(0);
     for (const r of recents) {
       if (bucketOf(r.date, now) !== 'today') break; // newest first
       calls++;
       if (isMissed(r.type)) missed++;
       talk += r.durationSec;
+      hours[new Date(r.date).getHours()] += r.durationSec;
     }
-    return {calls, missed, talk};
+    return {calls, missed, talk, hours};
   }, [recents]);
   const missedCount = useMemo(() => recents.filter(r => isMissed(r.type)).length, [recents]);
 
@@ -216,20 +230,32 @@ export function RecentsScreen() {
   );
 }
 
-function TodayCard({t, calls, missed, talk}: {t: Palette; calls: number; missed: number; talk: number}) {
-  const stat = (value: string, label: string, color: string) => (
-    <View style={{flex: 1, alignItems: 'center'}}>
-      <Text style={{color, fontSize: 24, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums']}}>{value}</Text>
-      <Text style={{color: t.sub, fontSize: 12.5, marginTop: 1}}>{label}</Text>
-    </View>
-  );
+/** Today at a glance: talk time big, calls and missed under it, and talk time by hour as bars. */
+function TodayCard({t, calls, missed, talk, hours}: {t: Palette; calls: number; missed: number; talk: number; hours: number[]}) {
+  const now = new Date().getHours();
+  const max = Math.max(1, ...hours.slice(0, now + 1));
+  const big = talk >= 3600 ? `${Math.floor(talk / 3600)}h` : talk >= 60 ? `${Math.floor(talk / 60)}` : `${talk}`;
+  const unit = talk >= 3600 ? `${Math.floor((talk % 3600) / 60)}m` : talk >= 60 ? 'm' : 's';
   return (
-    <Glass radius={24} style={{marginHorizontal: 16, marginBottom: 4, paddingVertical: 16, flexDirection: 'row'}} accessible accessibilityLabel={`Today: ${calls} calls, ${missed} missed, talk time ${formatDuration(talk)}`}>
-      {stat(String(calls), calls === 1 ? 'Call today' : 'Calls today', t.text)}
-      <View style={{width: StyleSheet.hairlineWidth, backgroundColor: t.line}} />
-      {stat(String(missed), 'Missed', missed > 0 ? t.red : t.text)}
-      <View style={{width: StyleSheet.hairlineWidth, backgroundColor: t.line}} />
-      {stat(talk > 0 ? formatDuration(talk) : '0s', 'Talk time', t.primary)}
+    <Glass radius={26} style={{marginHorizontal: 16, marginBottom: 4, padding: 16, flexDirection: 'row', alignItems: 'flex-end'}} accessible accessibilityLabel={`Today: ${calls} calls, ${missed} missed, talk time ${formatDuration(talk)}`}>
+      <View>
+        <Text style={{color: t.sub, fontSize: 11.5, fontWeight: '700', letterSpacing: 1}}>TODAY</Text>
+        <View style={{flexDirection: 'row', alignItems: 'flex-end'}}>
+          <Text style={{color: t.text, fontSize: 40, fontWeight: '800', letterSpacing: -1.2, fontVariant: ['tabular-nums']}}>{big}</Text>
+          <Text style={{color: t.sub, fontSize: 18, fontWeight: '600', marginBottom: 7, marginLeft: 2}}>{unit}</Text>
+        </View>
+        <Text style={{color: t.sub, fontSize: 13}}>
+          {`${calls} ${calls === 1 ? 'call' : 'calls'}`}
+          {missed > 0 ? <Text style={{color: t.red, fontWeight: '600'}}>{` · ${missed} missed`}</Text> : null}
+        </Text>
+      </View>
+      <View style={{flex: 1, height: 52, flexDirection: 'row', alignItems: 'flex-end', marginLeft: 18}}>
+        {hours.map((v, h) => (
+          <View key={h} style={{flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%'}}>
+            <View style={{width: 3.5, borderRadius: 2, height: Math.max(3, (v / max) * 52), backgroundColor: h === now ? t.primary : t.dark ? 'rgba(255,255,255,0.22)' : 'rgba(80,90,150,0.28)', opacity: h > now ? 0.35 : 1}} />
+          </View>
+        ))}
+      </View>
     </Glass>
   );
 }
@@ -243,6 +269,8 @@ const CallRow = memo(function CallRow({
   const c = g.latest;
   const missed = isMissed(c.type);
   const has = !isBlankNumber(c.number);
+  const info = has && !who.name ? describeNumber(c.number) : null;
+  const place = info && info.kind !== 'unknown' ? info.label : null;
   return (
     <View
       style={{
@@ -268,13 +296,13 @@ const CallRow = memo(function CallRow({
             <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 2}}>
               <CallTypeIcon type={c.type} size={14} />
               <Text style={{color: missed ? t.missed : !who.name && spam ? t.orange : t.sub, fontSize: 13.5, marginLeft: 4, flexShrink: 1}} numberOfLines={1}>
-                {who.name && has ? formatNumber(c.number) : !who.name && spam ? 'Suspected spam' : typeLabel(c.type)}
+                {who.name && has ? formatNumber(c.number) : !who.name && spam ? 'Suspected spam' : place ?? typeLabel(c.type)}
               </Text>
             </View>
           }
           right={
             <View style={{flexDirection: 'row', alignItems: 'center'}}>
-              <Text style={{color: t.sub, fontSize: 13.5, marginRight: 2}}>{relativeTime(c.date)}</Text>
+              <Text style={{color: t.sub, fontSize: 13.5, marginRight: 2}}>{listTime(c.date)}</Text>
               <IconBtn icon="info" label={`Details for ${who.title}`} color={t.primary} size={22} onPress={() => onInfo(g)} />
             </View>
           }

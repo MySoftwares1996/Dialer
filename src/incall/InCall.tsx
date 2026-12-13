@@ -576,39 +576,73 @@ function Ended({e, recorded}: {e: EndedCall; recorded: boolean}) {
   }
   buttons.push({icon: 'close', label: 'Close', tone: 'dark', onPress: close});
 
+  const [note, setNote] = useState('');
+  const endedAt = useRef(Date.now()).current;
+  const saveNote = () => {
+    if (note.trim()) Native.setString(`note:${has ? e.number : 'private'}:${endedAt}`, note.trim().slice(0, 500)).catch(() => {});
+  };
+  const stat = (value: string, label: string) => (
+    <View style={{flex: 1, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingVertical: 12, marginHorizontal: 4}}>
+      <Text style={{color: W, fontSize: 18, fontWeight: '800'}}>{value}</Text>
+      <Text style={{color: DIM, fontSize: 12, marginTop: 2}}>{label}</Text>
+    </View>
+  );
+
   return (
     <Animated.View style={{flex: 1, opacity: fade}} onTouchStart={hold}>
-      <ScrollView contentContainerStyle={{flexGrow: 1, justifyContent: 'center', padding: 24}}>
-        <View style={{alignItems: 'center'}}>
-          <Glass radius={48} style={{width: 96, height: 96, alignItems: 'center', justifyContent: 'center'}}>
-            {e.name ? <Text style={{color: W, fontSize: 38, fontWeight: '700'}}>{initialsOf(e.name)}</Text> : <Icon name="person" size={44} color={W} />}
-          </Glass>
-          <Text style={{color: W, fontSize: 30, fontWeight: '800', letterSpacing: -0.6, marginTop: 16, textAlign: 'center'}} numberOfLines={2}>{title}</Text>
-          <Text style={{color: DIM, fontSize: 16, marginTop: 6}}>{e.durationSec > 0 ? `Call ended · ${formatDuration(e.durationSec)}` : 'Call ended'}</Text>
-        </View>
-
-        {recorded ? (
-          <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 22, padding: 12, marginTop: 28}}>
-            <View style={{width: 40, height: 40, borderRadius: 20, backgroundColor: DARK.red, alignItems: 'center', justifyContent: 'center'}}>
-              <Icon name="record" size={20} color={W} />
-            </View>
-            <View style={{flex: 1, marginLeft: 12}}>
-              <Text style={{color: W, fontSize: 16, fontWeight: '700'}}>Recording saved</Text>
-              <Text style={{color: DIM, fontSize: 13}}>Find it in Settings › Recordings</Text>
-            </View>
-            {file && !locked ? (
-              <Tap onPress={() => { hold(); Native.openRecording(file, false).catch(() => {}); }} accessibilityRole="button" accessibilityLabel="Play recording" style={{width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center'}}>
-                <Icon name="play" size={18} color={W} />
-              </Tap>
-            ) : null}
+      <ScrollView contentContainerStyle={{flexGrow: 1, justifyContent: 'center', padding: 20}} keyboardShouldPersistTaps="handled">
+        <Glass radius={30} style={{padding: 18}}>
+          <View style={{alignItems: 'center'}}>
+            <Glass radius={32} style={{width: 64, height: 64, alignItems: 'center', justifyContent: 'center'}}>
+              {e.name ? <Text style={{color: W, fontSize: 26, fontWeight: '700'}}>{initialsOf(e.name)}</Text> : <Icon name="person" size={30} color={W} />}
+            </Glass>
+            <Text style={{color: DIM, fontSize: 14, marginTop: 10}}>Call ended</Text>
+            <Text style={{color: W, fontSize: 28, fontWeight: '800', letterSpacing: -0.6, marginTop: 2, textAlign: 'center'}} numberOfLines={2}>{title}</Text>
           </View>
-        ) : null}
+          <View style={{flexDirection: 'row', marginTop: 16, marginHorizontal: -4}}>
+            {stat(e.durationSec > 0 ? formatDuration(e.durationSec) : '0s', 'Duration')}
+            {stat(new Date(endedAt).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'}), 'Ended')}
+          </View>
+
+          {recorded ? (
+            <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 18, padding: 10, marginTop: 12}}>
+              <View style={{width: 38, height: 38, borderRadius: 19, backgroundColor: DARK.red, alignItems: 'center', justifyContent: 'center'}}>
+                <Icon name="record" size={18} color={W} />
+              </View>
+              <View style={{flex: 1, marginLeft: 12}}>
+                <Text style={{color: W, fontSize: 15.5, fontWeight: '700'}}>Recording saved</Text>
+                <Text style={{color: DIM, fontSize: 12.5}}>Settings › Recordings</Text>
+              </View>
+              {file && !locked ? (
+                <Tap onPress={() => { hold(); Native.openRecording(file, false).catch(() => {}); }} accessibilityRole="button" accessibilityLabel="Play recording" style={{width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center'}}>
+                  <Icon name="play" size={17} color={W} />
+                </Tap>
+              ) : null}
+            </View>
+          ) : null}
+
+          <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingHorizontal: 12, marginTop: 12}}>
+            <Icon name="note" size={18} color={DIM} />
+            <TextInput
+              value={note}
+              onChangeText={setNote}
+              onFocus={hold}
+              onBlur={saveNote}
+              onSubmitEditing={saveNote}
+              placeholder="Add a note about this call…"
+              placeholderTextColor={DIM}
+              maxLength={500}
+              returnKeyType="done"
+              style={{flex: 1, color: W, fontSize: 15, paddingVertical: 12, paddingHorizontal: 10}}
+            />
+          </View>
 
         <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 34, columnGap: 14, rowGap: 22}}>
           {buttons.map(b => (
             <RoundBtn key={b.label} icon={b.icon} label={b.label} tone={b.tone} glow={b.tone === 'green'} size={58} iconColor={W} captionColor={W} onPress={() => { hold(); b.onPress(); }} />
           ))}
         </View>
+        </Glass>
         {!held ? <Text style={{color: DIM, fontSize: 13, textAlign: 'center', marginTop: 26}}>{`Closing in ${left}s · tap to keep open`}</Text> : null}
       </ScrollView>
     </Animated.View>

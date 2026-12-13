@@ -45,3 +45,14 @@ export function formatDateTime(ms: number): string {
   const d = new Date(ms);
   return `${d.toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'})}, ${d.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'})}`;
 }
+
+/** The time as the list shows it: "3:29 PM" today, "Yesterday", otherwise "10 Dec". */
+export function listTime(ms: number, now: number = Date.now()): string {
+  const d = new Date(ms);
+  const n = new Date(now);
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diffDays = Math.round((day(n) - day(d)) / 86400000);
+  if (diffDays <= 0) return d.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+  if (diffDays === 1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
+}

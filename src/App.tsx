@@ -22,6 +22,7 @@ import {PAGE_TITLES, SettingsPage, SettingsScreen} from './screens/Settings';
 import {Welcome} from './screens/Welcome';
 import {formatNumber, isBlankNumber} from './logic/dial';
 import {elapsedSec, formatElapsed} from './logic/format';
+import {useData} from './data';
 
 /** Must match MainActivity.TAB_* (notifications open a tab by number). */
 export const TAB = {FAVOURITES: 0, RECENTS: 1, CONTACTS: 2, KEYPAD: 3, SETTINGS: 4, BLOCKED: 5};
@@ -64,6 +65,7 @@ function Main({dial, tab}: LaunchProps) {
   const {get, loaded} = usePrefs();
   const {ui} = useCallState();
   const contactUI = useContactUI();
+  const {contacts} = useData();
   const {width} = useWindowDimensions();
   const initialTab = dial ? TAB.KEYPAD : tab != null && tab >= 0 && tab <= TAB.KEYPAD ? tab : TAB.RECENTS;
   const [current, setCurrent] = useState(initialTab);
@@ -180,6 +182,7 @@ function Main({dial, tab}: LaunchProps) {
             title={TITLES[current]}
             right={
               <>
+                {current === TAB.CONTACTS && contacts.length > 0 ? <Text style={{color: t.sub, fontSize: 15, fontWeight: '600', marginRight: 10}}>{contacts.length}</Text> : null}
                 {current === TAB.CONTACTS ? <IconBtn glass icon="plus" label="New contact" onPress={() => contactUI.newContact()} /> : null}
                 <View style={{width: 8}} />
                 <IconBtn glass icon="settings" label="Settings" onPress={() => openSettings('root')} />
