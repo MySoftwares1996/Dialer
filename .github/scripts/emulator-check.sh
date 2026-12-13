@@ -15,7 +15,7 @@ adb shell cmd role add-role-holder android.app.role.DIALER $PKG --user 0 || echo
 # Sample data so the lists and the contact page have something to show.
 adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n: >/dev/null
 RAW=$(adb shell content query --uri content://com.android.contacts/raw_contacts --projection _id | head -1 | sed 's/.*_id=\([0-9]*\).*/\1/')
-adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:"Rami Reddy" --bind data2:s:Rami --bind data3:s:Reddy >/dev/null
+adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Rami\\ Reddy --bind data2:s:Rami --bind data3:s:Reddy >/dev/null
 adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:"+918466086082" --bind data2:i:2 >/dev/null
 NOW=$(( $(date +%s) * 1000 ))
 for k in 1 2 3; do
@@ -41,6 +41,8 @@ for i in 0 1 2 3; do
 done
 
 # Contact page: the first contact in the list.
+adb shell input tap $(( W * 5 / 8 )) $Y
+sleep 3
 adb shell input tap 270 265
 sleep 4
 shot contact
@@ -55,6 +57,11 @@ sleep 3
 adb shell input tap 497 68
 sleep 4
 shot settings
+adb shell input tap 270 483
+sleep 3
+shot voice
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 adb shell input swipe 270 750 270 250 400
 sleep 2
 shot settings2
