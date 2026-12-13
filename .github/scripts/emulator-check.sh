@@ -14,7 +14,7 @@ adb install -r "$APK" || { echo "::error::install failed"; exit 1; }
 for p in READ_CONTACTS WRITE_CONTACTS READ_CALL_LOG WRITE_CALL_LOG CALL_PHONE READ_PHONE_STATE POST_NOTIFICATIONS; do
   adb shell pm grant $PKG android.permission.$p 2>/dev/null
 done
-adb shell cmd role add-role-holder android.app.role.DIALER $PKG --user 0 || echo "could not make it the default phone app"
+adb shell cmd role add-role-holder --user 0 android.app.role.DIALER $PKG || echo "could not make it the default phone app"
 # Sample data so the lists and the contact page have something to show.
 adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n: >/dev/null
 RAW=$(adb shell content query --uri content://com.android.contacts/raw_contacts --projection _id | head -1 | sed 's/.*_id=\([0-9]*\).*/\1/')
