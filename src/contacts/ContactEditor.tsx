@@ -250,10 +250,12 @@ export function ContactEditor({
           {isNew ? (
             <FieldGroup icon="shield">
               <Pressable onPress={() => setAccountMenu(true)} accessibilityRole="button" style={{minHeight: 50, flexDirection: 'row', alignItems: 'center'}}>
-                <Text style={{flex: 1, color: t.text, fontSize: 16}}>Save to</Text>
-                <Text style={{color: t.sub, fontSize: 15.5, marginRight: 6, maxWidth: '62%'}} numberOfLines={1}>
-                  {form.account ? form.account.label + (form.account.name ? ` · ${form.account.name}` : '') : 'Phone'}
-                </Text>
+                <View style={{flex: 1, paddingVertical: 8}}>
+                  <Text style={{color: t.sub, fontSize: 13}}>Save to</Text>
+                  <Text style={{color: t.text, fontSize: 16, marginTop: 2}}>
+                    {form.account ? form.account.label + (form.account.name ? ` · ${form.account.name}` : '') : 'Phone'}
+                  </Text>
+                </View>
                 <Icon name="chevron" size={16} color={t.faint} strokeWidth={2.4} />
               </Pressable>
             </FieldGroup>
