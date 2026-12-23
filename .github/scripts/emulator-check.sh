@@ -107,7 +107,7 @@ shot ringing_other_app
 adb emu gsm cancel 5557654321
 sleep 4
 # A saved contact calling (name instead of a number).
-adb emu gsm call 8466086082
+adb emu gsm call +918466086082
 sleep 6
 shot ringing_known
 # The notification shade while it rings (the same call as a notification card).
@@ -115,7 +115,7 @@ adb shell cmd statusbar expand-notifications
 sleep 2
 shot ringing_shade
 adb shell cmd statusbar collapse
-adb emu gsm cancel 8466086082
+adb emu gsm cancel +918466086082
 sleep 3
 # A promotional (140-series) number.
 adb emu gsm call 1400123456
