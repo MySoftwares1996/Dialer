@@ -357,7 +357,7 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     @ReactMethod fun getEnded(promise: Promise) = sync(promise) { BridgeEvents.endedJson(CallManager.ended.value) }
 
     @ReactMethod fun answer(promise: Promise) = main(promise) { CallManager.answer(); true }
-    @ReactMethod fun hangUp(promise: Promise) = main(promise) { CallManager.hangUp(); true }
+    @ReactMethod fun hangUp(promise: Promise) = main(promise) { buzz(160); CallManager.hangUp(); true }
     @ReactMethod fun rejectWithMessage(text: String, promise: Promise) = main(promise) { CallManager.rejectWithMessage(rc, text); true }
     @ReactMethod fun toggleHold(promise: Promise) = main(promise) { CallManager.toggleHold(); true }
     @ReactMethod fun merge(promise: Promise) = main(promise) { CallManager.merge(); true }
@@ -491,19 +491,27 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     }
 
     /** A strong double buzz (used when ending a call). Unlike keyboard haptics, it does not depend on the touch-feedback setting. */
-    @ReactMethod fun vibrate(ms: Int, promise: Promise) = sync(promise) {
+    @ReactMethod fun vibrate(ms: Int, promise: Promise) = sync(promise) { buzz(ms); true }
+
+    /**
+     * Two strong pulses at full strength (where the motor allows it) so they are felt through a case or a pocket.
+     * Sent with an alarm usage: plain vibrations are dropped on some phones while a call is active.
+     */
+    @Suppress("DEPRECATION")
+    private fun buzz(ms: Int) {
         val v = rc.getSystemService(android.os.Vibrator::class.java)
-        if (v != null && v.hasVibrator()) {
-            // Two strong pulses at full strength (where the motor allows it) so it is felt even through a case or a pocket.
-            val on = ms.toLong().coerceIn(10, 400)
-            val effect = if (v.hasAmplitudeControl()) {
-                android.os.VibrationEffect.createWaveform(longArrayOf(0, on, 70, on), intArrayOf(0, 255, 0, 255), -1)
-            } else {
-                android.os.VibrationEffect.createWaveform(longArrayOf(0, on, 70, on), -1)
-            }
-            v.vibrate(effect)
+        if (v == null || !v.hasVibrator()) return
+        val on = ms.toLong().coerceIn(10, 400)
+        val effect = if (v.hasAmplitudeControl()) {
+            android.os.VibrationEffect.createWaveform(longArrayOf(0, on, 70, on), intArrayOf(0, 255, 0, 255), -1)
+        } else {
+            android.os.VibrationEffect.createWaveform(longArrayOf(0, on, 70, on), -1)
         }
-        true
+        val attrs = android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        runCatching { v.vibrate(effect, attrs) }.onFailure { runCatching { v.vibrate(effect) } }
     }
 
     // ---------------------------------------------------------------- blocked numbers

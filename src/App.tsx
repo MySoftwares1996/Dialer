@@ -266,7 +266,6 @@ function LiveCall({ui}: {ui: CallUi}) {
         </View>
         <Tap
           onPress={() => {
-            Native.vibrate();
             Native.hangUp().catch(quiet);
           }}
           accessibilityRole="button"
