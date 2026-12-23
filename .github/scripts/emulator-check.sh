@@ -52,6 +52,8 @@ shot contact
 adb shell input swipe 270 700 270 250 400
 sleep 2
 shot contact2
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 4
 adb shell input tap $(( W * 5 / 8 )) $Y
