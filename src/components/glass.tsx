@@ -46,6 +46,8 @@ export const Aurora = memo(function Aurora({blobs, base}: {blobs?: Blob[]; base?
   const sx = width / 420;
   const sy = height / 920;
   const k = Math.max(sx, sy);
+  // The clean look has no glows: a plain colour is far cheaper than a full-screen SVG.
+  if (list.length === 0) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: base ?? t.bg}]} />;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={onLayout}>
       <Svg width={width} height={height}>

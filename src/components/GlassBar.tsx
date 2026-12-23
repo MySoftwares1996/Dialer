@@ -164,8 +164,8 @@ const FullBar = memo(function FullBar({t, tabs, current, onSelect}: {t: Palette;
           pointerEvents="none"
           style={{
             position: 'absolute', left: 6, top: 5, bottom: 5, width: cell, borderRadius: (FULL_H - 10) / 2,
-            backgroundColor: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.75)',
-            borderWidth: 1, borderColor: t.dark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.95)',
+            backgroundColor: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(10,124,255,0.10)',
+            borderWidth: 1, borderColor: t.dark ? 'rgba(255,255,255,0.10)' : 'rgba(10,124,255,0.18)',
             transform: [{translateX: x.interpolate({inputRange: [0, Math.max(1, tabs.length - 1)], outputRange: [0, cell * Math.max(1, tabs.length - 1)]})}],
           }}
         />
