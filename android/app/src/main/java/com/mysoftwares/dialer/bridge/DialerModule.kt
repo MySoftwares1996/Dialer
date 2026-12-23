@@ -451,7 +451,7 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     @ReactMethod fun openUrl(url: String, promise: Promise) = main(promise) { open(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 
     @ReactMethod fun playTone(digit: String, promise: Promise) = sync(promise) {
-        val t = tone ?: runCatching { ToneGenerator(AudioManager.STREAM_DTMF, 70) }.getOrNull().also { tone = it }
+        val t = tone ?: runCatching { ToneGenerator(AudioManager.STREAM_DTMF, 100) }.getOrNull().also { tone = it }
         val code = when (digit) {
             "*" -> ToneGenerator.TONE_DTMF_S
             "#" -> ToneGenerator.TONE_DTMF_P
@@ -479,8 +479,14 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     }
 
     @ReactMethod fun haptic(promise: Promise) = sync(promise) {
-        val view = currentActivity?.window?.decorView
-        if (view != null) UiThreadUtil.runOnUiThread { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+        // A short tick straight from the vibrator, so it is felt even when the phone's own "touch feedback" is off.
+        val v = rc.getSystemService(android.os.Vibrator::class.java)
+        if (v != null && v.hasVibrator()) {
+            v.vibrate(android.os.VibrationEffect.createOneShot(22, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            val view = currentActivity?.window?.decorView
+            if (view != null) UiThreadUtil.runOnUiThread { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+        }
         true
     }
 
