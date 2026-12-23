@@ -325,11 +325,14 @@ object ContactStore {
      * Ways to open one of those actions, best first: the app's own handler for the data row (aimed at that
      * app's screen, so no chooser), then for a WhatsApp chat its wa.me link, which every WhatsApp build accepts.
      */
+    /** The app a contact data row belongs to, from its type: "vnd.android.cursor.item/vnd.com.whatsapp.profile" is com.whatsapp. */
+    fun ownerPackage(mime: String): String = mime.substringAfter("/vnd.", "").substringBeforeLast('.', "")
+
     fun actionIntents(ctx: Context, dataId: Long, mime: String): List<Intent> {
         val view = intentFor(dataId, mime)
         // Every app that handles the row. With a cloned app installed (two WhatsApps) Android would show a chooser,
         // so aim straight at the original: the package named in the data type, e.g. ...vnd.com.whatsapp.profile.
-        val owner = mime.substringAfter("/vnd.", "").substringBeforeLast('.', "")
+        val owner = ownerPackage(mime)
         val found = runCatching { ctx.packageManager.queryIntentActivities(view, 0).map { it.activityInfo } }.getOrDefault(emptyList())
             .filter { it.packageName != "android" && it.exported }
             .sortedBy { if (it.packageName == owner) 0 else 1 }
