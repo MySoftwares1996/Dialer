@@ -182,9 +182,9 @@ export function RecentsScreen() {
           ListHeaderComponent={header}
           ListEmptyComponent={
             <Empty
-              icon={filter === 1 ? 'missed' : 'clock'}
-              title={query ? 'No Results' : filter === 1 ? 'No Missed Calls' : filter === 2 ? 'No Unknown Callers' : 'No Recents'}
-              text={query ? `Nothing matches "${query.trim()}".` : 'Calls you make and receive appear here.'}
+              icon={filter === 1 ? 'missed' : filter === 3 ? 'record' : 'clock'}
+              title={query ? 'No Results' : filter === 1 ? 'No Missed Calls' : filter === 2 ? 'No Unknown Callers' : filter === 3 ? 'No Recorded Calls' : 'No Recents'}
+              text={query ? `Nothing matches "${query.trim()}".` : filter === 3 ? 'Calls you record appear here.' : 'Calls you make and receive appear here.'}
             />
           }
           contentContainerStyle={{paddingBottom: BAR_SPACE}}

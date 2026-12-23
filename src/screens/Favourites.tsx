@@ -1,6 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import {Image, ScrollView, StyleSheet, Text, View, useWindowDimensions} from 'react-native';
-import {ActionSheet, Avatar, Button, Cell, ContextMenu, Empty, Glass, Group, IconBtn, Poster, SheetAction} from '../components/ui';
+import {ActionSheet, Avatar, Button, Cell, ContextMenu, Empty, Glass, Grad, Group, IconBtn, Poster, SheetAction} from '../components/ui';
 import {Icon} from '../components/Icon';
 import {Tap} from '../components/Tap';
 import {BAR_SPACE, useBar} from '../components/GlassBar';
@@ -87,7 +87,9 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
                 style={{width: card, height: card * 1.18, borderRadius: 28, overflow: 'hidden', elevation: 3}}>
                 <Poster colors={meshFor(p.name)} lite shade={0.42} style={StyleSheet.absoluteFill}>
                   {p.photoUri ? <Image source={{uri: p.photoUri}} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-                  {p.photoUri ? <View style={[StyleSheet.absoluteFill, {backgroundColor: 'rgba(0,0,0,0.18)'}]} /> : null}
+                  {p.photoUri ? <View style={[StyleSheet.absoluteFill, {backgroundColor: 'rgba(0,0,0,0.12)'}]} /> : null}
+                  {/* A dark fade at the bottom keeps the name readable on any photo, even a white shirt. */}
+                  {p.photoUri ? <View style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: '48%'}}><Grad from="rgba(0,0,0,0)" to="rgba(0,0,0,0.72)" /></View> : null}
                 </Poster>
                 {!p.photoUri ? (
                   <View style={[StyleSheet.absoluteFill, {alignItems: 'center', justifyContent: 'center', paddingBottom: 40}]}>
@@ -95,7 +97,11 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
                   </View>
                 ) : null}
                 <View style={{position: 'absolute', top: 10, right: 10}}>
-                  <IconBtn glass box={36} size={17} icon="more" color="#fff" label={`Options for ${p.name}`} onPress={() => setMenu(p)} />
+                  <Tap onPress={() => setMenu(p)} accessibilityRole="button" accessibilityLabel={`Options for ${p.name}`} hitSlop={6} scaleTo={0.9}>
+                    <View style={{width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.42)', alignItems: 'center', justifyContent: 'center'}}>
+                      <Icon name="more" size={17} color="#fff" />
+                    </View>
+                  </Tap>
                 </View>
                 <View style={{position: 'absolute', left: 14, right: 14, bottom: 12}}>
                   <Text style={{color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.3}} numberOfLines={1}>{p.name}</Text>

@@ -1,4 +1,4 @@
-import React, {memo, useCallback, useEffect, useRef, useState} from 'react';
+import React, {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, BackHandler, Easing, StatusBar, Text, View, useWindowDimensions} from 'react-native';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {DataProvider} from './data';
@@ -72,6 +72,8 @@ function Main({dial, tab}: LaunchProps) {
   const {ui} = useCallState();
   const contactUI = useContactUI();
   const {contacts} = useData();
+  // People, not phone-number rows: the same count the Contacts search box shows.
+  const peopleCount = useMemo(() => new Set(contacts.map(c => c.contactId)).size, [contacts]);
   const {width} = useWindowDimensions();
   const initialTab = dial ? TAB.KEYPAD : tab != null && tab >= 0 && tab <= TAB.KEYPAD ? tab : TAB.RECENTS;
   const [current, setCurrent] = useState(initialTab);
@@ -189,7 +191,7 @@ function Main({dial, tab}: LaunchProps) {
             title={TITLES[current]}
             right={
               <>
-                {current === TAB.CONTACTS && contacts.length > 0 ? <Text style={{color: t.sub, fontSize: 15, fontWeight: '600', marginRight: 10}}>{contacts.length}</Text> : null}
+                {current === TAB.CONTACTS && peopleCount > 0 ? <Text style={{color: t.sub, fontSize: 15, fontWeight: '600', marginRight: 10}}>{peopleCount}</Text> : null}
                 {current === TAB.CONTACTS ? <IconBtn glass icon="plus" label="New contact" onPress={() => contactUI.newContact()} /> : null}
                 <View style={{width: 8}} />
                 <IconBtn glass icon="settings" label="Settings" onPress={() => openSettings('root')} />
