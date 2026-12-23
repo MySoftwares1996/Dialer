@@ -32,6 +32,7 @@ class InCallActivity : ReactActivity() {
     override fun onPause() {
         com.mysoftwares.dialer.diag.StallWatch.stop()
         CallNotifier.screenShowing = false
+        CallNotifier.update(this) // if the call is still ringing, the notification is the way back to it
         super.onPause()
     }
 
