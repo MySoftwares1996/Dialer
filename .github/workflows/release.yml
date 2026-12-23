@@ -114,6 +114,22 @@ jobs:
           fi
           ls -l dist
 
+      # Android 15 phones can use 16 KB memory pages. Every 64-bit native library must be built for them,
+      # and stored 16 KB-aligned in the APK, or the app will not install or start there.
+      - name: Check 16 KB page support
+        run: |
+          APK=$(ls dist/*.apk)
+          rm -rf /tmp/apkx && mkdir /tmp/apkx && unzip -q "$APK" 'lib/*' -d /tmp/apkx
+          bad=0
+          for f in $(find /tmp/apkx/lib/arm64-v8a /tmp/apkx/lib/x86_64 -name '*.so' 2>/dev/null); do
+            a=$(readelf -lW "$f" | awk '$1=="LOAD"{print $NF}' | sort -u | tr '\n' ' ')
+            case "$a" in *0x1000*|*0x2000*) echo "::error::$f is aligned to $a (needs 0x4000)"; bad=1;; esac
+          done
+          ZIPALIGN=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)zipalign
+          "$ZIPALIGN" -c -P 16 -v 4 "$APK" | grep -E "lib/.*(arm64|x86_64).*(BAD|FAIL)" && bad=1
+          [ "$bad" = 0 ] && echo "All 64-bit native libraries support 16 KB pages."
+          exit $bad
+
       - name: Keep the build (dry run)
         if: github.event.inputs.dry_run == 'true' && github.event.inputs.emulator != 'true'
         uses: actions/upload-artifact@v4
