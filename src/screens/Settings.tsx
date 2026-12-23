@@ -154,6 +154,11 @@ function CallsPage() {
         <Toggle label="Community Spam List" hint="Downloads a list of reported numbers about once a day. Your numbers are never sent anywhere." value={get('community_spam')} onChange={v => set('community_spam', v)} />
         <Toggle label="Silence Unknown Callers" hint="Numbers that are not in your contacts ring silently." value={get('silence_unknown')} onChange={v => set('silence_unknown', v)} />
       </Group>
+      <Group header="Incoming call screen" footer="Slide to answer needs a deliberate swipe, so a pocket touch can't answer. Buttons answer or decline with one tap.">
+        <View style={{padding: 12}}>
+          <Segmented options={['Slide to answer', 'Buttons']} selected={get('call_style') as number} onSelect={i => set('call_style', i)} />
+        </View>
+      </Group>
       <Group header="When ringing">
         <Toggle label="Flash LED" value={get('flash_ring')} onChange={v => set('flash_ring', v)} />
         <Toggle label="Flip to Silence" hint="Turn the phone face-down to silence a ringing call." value={get('flip_silence')} onChange={v => set('flip_silence', v)} />

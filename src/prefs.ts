@@ -18,6 +18,7 @@ export const PREF_DEFAULTS = {
   community_spam: true,
   silence_unknown: false,
   big_buttons: false,
+  call_style: 0, // incoming call screen: 0 slide to answer, 1 Accept / Decline buttons
   speak_caller: false,
   retention_days: 0,
   onboarded: false,

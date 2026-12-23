@@ -4,7 +4,7 @@ import {Gesture, GestureDetector, GestureHandlerRootView} from 'react-native-ges
 import {useCallState} from '../calls';
 import {CALL_STATE, CallUi, EndedCall, Native, ROUTE, quiet} from '../native';
 import {P, ask} from '../permissions';
-import {getPref, loadPrefs, setPref} from '../prefs';
+import {getPref, loadPrefs, setPref, usePrefs} from '../prefs';
 import {ForcedTheme, LIGHT} from '../theme';
 import {toast} from '../toast';
 import {elapsedSec, formatDuration, formatElapsed} from '../logic/format';
@@ -247,7 +247,8 @@ function endCall() {
 
 function Ringing({ui}: {ui: CallUi}) {
   const size = useSize() + 4;
-  const [locked, setLocked] = useState(false);
+  // Settings > Calls > Incoming call screen: slide to answer (default) or two big buttons.
+  const slide = usePrefs().get('call_style') === 0;
   const [reply, setReply] = useState(false);
   const [remind, setRemind] = useState(false);
   const [custom, setCustom] = useState('');
@@ -255,10 +256,6 @@ function Ringing({ui}: {ui: CallUi}) {
   const region = has && !ui.name ? describeNumber(ui.number) : null;
   const isSpam = useSpamFlags(has && !ui.name ? [ui.number] : []);
   const promo = has && !ui.name && isSpam(ui.number);
-
-  useEffect(() => {
-    Native.isLocked().then(setLocked).catch(quiet);
-  }, []);
 
   const send = async (text: string) => {
     if (!(await Native.hasPermission(P.SEND_SMS)) && !(await ask(P.SEND_SMS))) {
@@ -309,9 +306,9 @@ function Ringing({ui}: {ui: CallUi}) {
         <View style={{flexDirection: 'row', justifyContent: 'center', marginBottom: 34}}>
           {small('clock', 'Remind Me', () => setRemind(true))}
           {has ? small('messageFill', 'Message', () => setReply(true)) : null}
-          {locked ? small('endFill', 'Decline', () => endCall(), true) : null}
+          {slide ? small('endFill', 'Decline', () => endCall(), true) : null}
         </View>
-        {locked ? (
+        {slide ? (
           <SlideToAnswer onDone={() => Native.answer().catch(quiet)} />
         ) : (
           <View style={{flexDirection: 'row', justifyContent: 'space-evenly'}}>

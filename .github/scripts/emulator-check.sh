@@ -62,6 +62,13 @@ sleep 3
 adb shell input tap 497 68
 sleep 4
 shot settings
+adb shell input tap 270 294
+sleep 3
+adb shell input swipe 270 700 270 300 400
+sleep 2
+shot calls
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 adb shell input tap 270 360
 sleep 3
 shot voice
