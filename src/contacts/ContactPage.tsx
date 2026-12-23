@@ -294,13 +294,13 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
       {/* Back and Edit float over the poster. */}
       <View pointerEvents="box-none" style={{position: 'absolute', top: topInset() + 6, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between'}}>
         <Tap onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" scaleTo={0.9}>
-          <View style={{width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.28)', alignItems: 'center', justifyContent: 'center'}}>
+          <View style={{width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center'}}>
             <Icon name="back" size={22} color={white} strokeWidth={2.4} />
           </View>
         </Tap>
         {route.kind === 'contact' ? (
           <Tap onPress={() => ui.editContact(route.contactId)} accessibilityRole="button" accessibilityLabel="Edit contact" scaleTo={0.94}>
-            <View style={{height: 42, borderRadius: 21, paddingHorizontal: 18, backgroundColor: 'rgba(0,0,0,0.28)', alignItems: 'center', justifyContent: 'center'}}>
+            <View style={{height: 42, borderRadius: 21, paddingHorizontal: 18, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center'}}>
               <Text style={{color: white, fontSize: 16, fontWeight: '600'}}>Edit</Text>
             </View>
           </Tap>
