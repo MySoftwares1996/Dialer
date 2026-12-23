@@ -81,7 +81,6 @@ adb emu gsm call 5551234567 || echo "could not simulate a call"
 sleep 6
 # On an emulator Android shows a banner instead of opening the call screen: open it, as a real lock-screen call would.
 show_call() { adb shell am start -n $PKG/.call.InCallActivity >/dev/null 2>&1; sleep 3; }
-show_call
 shot ringing
 adb shell input keyevent KEYCODE_CALL
 sleep 5
@@ -91,6 +90,23 @@ adb emu gsm cancel 5551234567
 sleep 3
 show_call
 shot ended
+
+# Another app in use (Android Settings), then a call: our call screen should open over it.
+adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+sleep 4
+adb emu gsm call 5557654321
+sleep 6
+shot ringing_other_app
+adb emu gsm cancel 5557654321
+sleep 4
+# Screen off (lock screen), then a call: the call screen should wake the phone and show over the lock screen.
+adb shell input keyevent KEYCODE_SLEEP
+sleep 3
+adb emu gsm call 5557654321
+sleep 6
+shot ringing_locked
+adb emu gsm cancel 5557654321
+sleep 3
 
 echo "::group::errors"
 adb logcat -d -s AndroidRuntime:E ReactNativeJS:E ReactNative:E 'Dialer.*:I' '*:F' | tail -150

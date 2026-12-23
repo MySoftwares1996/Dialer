@@ -18,12 +18,16 @@ class CallService : InCallService() {
     override fun onCallAdded(call: Call) {
         warmUpReact()
         CallManager.onCallAdded(this, call)
-        // Outgoing calls open the UI immediately; incoming ones use the full-screen notification.
-        if (call.state == Call.STATE_DIALING || call.state == Call.STATE_CONNECTING) {
-            startActivity(
-                Intent(this, InCallActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            )
+        // Every call opens the call screen at once: over the lock screen, and over whatever app is in use.
+        // (Android shows only a small banner for a ringing call when the phone is unlocked and in use, so the
+        // notification's full-screen intent alone is not enough.) It stays as the fallback if this is refused.
+        if (call.state == Call.STATE_DIALING || call.state == Call.STATE_CONNECTING || call.state == Call.STATE_RINGING) {
+            runCatching {
+                startActivity(
+                    Intent(this, InCallActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                )
+            }.onFailure { com.mysoftwares.dialer.diag.AppLog.log("call", "could not open the call screen: ${it.message}") }
         }
     }
 
