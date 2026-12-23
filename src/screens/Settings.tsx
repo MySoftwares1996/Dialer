@@ -300,15 +300,24 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
   };
   const backUp = async () => {
     const text = buildBackup(await Native.prefs());
-    await Native.copyText(text);
-    toast('Backup copied. Paste it into a note or chat to keep it.');
+    const day = new Date().toISOString().slice(0, 10);
+    if (await Native.saveBackupFile(`dialer-backup-${day}.json`, text).catch(() => false)) toast('Backup saved');
   };
-  const restore = async () => {
-    const found = parseBackup((await Native.readClipboard().catch(() => null)) ?? '');
-    if (!found) return toast('Copy a Dialer backup first, then try again.');
+  const apply = (text: string | null) => {
+    const found = parseBackup(text ?? '');
+    if (!found) return toast("That isn't a Dialer backup.");
     for (const [k, v] of Object.entries(found)) setPref(k, v);
     toast(`Restored ${Object.keys(found).length} settings`);
   };
+  const restore = async () => {
+    const text = await Native.openBackupFile().catch(() => null);
+    if (text != null) apply(text);
+  };
+  const copyBackup = async () => {
+    await Native.copyText(buildBackup(await Native.prefs()));
+    toast('Backup copied. Paste it into a note or chat to keep it.');
+  };
+  const pasteBackup = async () => apply((await Native.readClipboard().catch(() => null)) ?? '');
   return (
     <ScrollView contentContainerStyle={scroll}>
       <View style={{alignItems: 'center', paddingTop: 14, paddingBottom: 8}}>
@@ -320,8 +329,10 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
       </View>
       <Group>
         <Cell icon="share" color={t.green} title="Export Call History" subtitle="Share a spreadsheet (CSV) of your recent calls" onPress={exportCsv} />
-        <Cell icon="note" color={t.orange} title="Back Up Settings" subtitle="Copies your settings and call notes" onPress={backUp} />
-        <Cell icon="download" color={t.orange} title="Restore Settings" subtitle="From a backup you copied" onPress={restore} />
+        <Cell icon="note" color={t.orange} title="Back Up Settings" subtitle="Save your settings and call notes to a file" onPress={backUp} />
+        <Cell icon="download" color={t.orange} title="Restore Settings" subtitle="From a backup file" onPress={restore} />
+        <Cell icon="note" color={t.gray} title="Copy Backup as Text" subtitle="Paste it into a note or chat instead" onPress={copyBackup} />
+        <Cell icon="download" color={t.gray} title="Restore from Copied Text" onPress={pasteBackup} />
         <Cell icon="globe" color={t.primary} title="Source Code" value={ver ? ver.repo : undefined} chevron onPress={() => ver && Native.openUrl(`https://github.com/${ver.repo}`)} />
         <Cell icon="note" color={t.gray} title="Open-Source Licences" chevron onPress={() => setLicences(true)} />
         <Cell icon="shield" color={t.indigo} title="Permissions & Battery" chevron onPress={() => Native.openAppSettings()} />

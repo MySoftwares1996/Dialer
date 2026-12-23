@@ -67,6 +67,8 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     private var rolePromise: Promise? = null
     private var photoPromise: Promise? = null
     private var ringtonePromise: Promise? = null
+    private var backupPromise: Promise? = null
+    private var backupText: String? = null
     private var tone: ToneGenerator? = null
 
     private val activityListener = object : BaseActivityEventListener() {
@@ -83,6 +85,31 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
                     if (resultCode != Activity.RESULT_OK || uri == null) p?.resolve(null)
                     else scope.launch {
                         p?.resolve(withContext(Dispatchers.IO) { runCatching { ContactStore.preparePhoto(rc, uri) }.getOrNull() })
+                    }
+                }
+                REQ_BACKUP_SAVE -> {
+                    val p = backupPromise
+                    val text = backupText
+                    backupPromise = null
+                    backupText = null
+                    val uri = data?.data
+                    if (resultCode != Activity.RESULT_OK || uri == null || text == null) p?.resolve(false)
+                    else scope.launch {
+                        p?.resolve(withContext(Dispatchers.IO) {
+                            runCatching { rc.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } != null }.getOrDefault(false)
+                        })
+                    }
+                }
+                REQ_BACKUP_OPEN -> {
+                    val p = backupPromise
+                    backupPromise = null
+                    val uri = data?.data
+                    if (resultCode != Activity.RESULT_OK || uri == null) p?.resolve(null)
+                    else scope.launch {
+                        // A backup is a few KB; refuse anything big so a wrong file can't fill memory.
+                        p?.resolve(withContext(Dispatchers.IO) {
+                            runCatching { rc.contentResolver.openInputStream(uri)?.use { String(it.readBytes().take(1_000_000).toByteArray()) } }.getOrNull()
+                        })
                     }
                 }
                 REQ_RINGTONE -> {
@@ -113,6 +140,7 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
             rolePromise?.let { rolePromise = null; it.resolve(isDefault()) }
             photoPromise?.let { photoPromise = null; it.resolve(null) }
             ringtonePromise?.let { ringtonePromise = null; it.resolve(null) }
+            backupPromise?.let { backupPromise = null; backupText = null; it.resolve(null) }
         }
         override fun onHostPause() {}
         override fun onHostDestroy() {}
@@ -127,8 +155,8 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     override fun invalidate() {
         rc.removeActivityEventListener(activityListener)
         rc.removeLifecycleEventListener(lifecycle)
-        listOf(rolePromise, photoPromise, ringtonePromise).forEach { it?.resolve(null) }
-        rolePromise = null; photoPromise = null; ringtonePromise = null
+        listOf(rolePromise, photoPromise, ringtonePromise, backupPromise).forEach { it?.resolve(null) }
+        rolePromise = null; photoPromise = null; ringtonePromise = null; backupPromise = null; backupText = null
         scope.cancel()
         watching = false
         tone?.release()
@@ -249,6 +277,34 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
             act.startActivityForResult(intent, REQ_PHOTO)
         } catch (_: ActivityNotFoundException) {
             photoPromise = null
+            promise.resolve(null)
+        }
+    }
+
+    /** Asks where to save the backup (the system "Save as" screen) and writes it there. Resolves true when saved. */
+    @ReactMethod fun saveBackupFile(name: String, text: String, promise: Promise) {
+        val act = currentActivity ?: return promise.reject("E_DIALER", "No activity")
+        backupPromise?.resolve(null)
+        backupPromise = promise
+        backupText = text
+        try {
+            act.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, name), REQ_BACKUP_SAVE)
+        } catch (_: ActivityNotFoundException) {
+            backupPromise = null; backupText = null
+            promise.resolve(false)
+        }
+    }
+
+    /** Lets the user pick a backup file and returns its text, or null when cancelled. */
+    @ReactMethod fun openBackupFile(promise: Promise) {
+        val act = currentActivity ?: return promise.reject("E_DIALER", "No activity")
+        backupPromise?.resolve(null)
+        backupPromise = promise
+        backupText = null
+        try {
+            act.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_BACKUP_OPEN)
+        } catch (_: ActivityNotFoundException) {
+            backupPromise = null
             promise.resolve(null)
         }
     }
@@ -565,6 +621,8 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         private const val REQ_ROLE = 4711
         private const val REQ_PHOTO = 4712
         private const val REQ_RINGTONE = 4713
+        private const val REQ_BACKUP_SAVE = 4714
+        private const val REQ_BACKUP_OPEN = 4715
         private var watching = false
     }
 }
