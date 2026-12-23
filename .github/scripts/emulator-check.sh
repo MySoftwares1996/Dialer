@@ -99,14 +99,34 @@ sleep 6
 shot ringing_other_app
 adb emu gsm cancel 5557654321
 sleep 4
-# Screen off (lock screen), then a call: the call screen should wake the phone and show over the lock screen.
+# A saved contact calling (name instead of a number).
+adb emu gsm call 8466086082
+sleep 6
+shot ringing_known
+# The notification shade while it rings (the same call as a notification card).
+adb shell cmd statusbar expand-notifications
+sleep 2
+shot ringing_shade
+adb shell cmd statusbar collapse
+adb emu gsm cancel 8466086082
+sleep 3
+# A promotional (140-series) number.
+adb emu gsm call 1400123456
+sleep 6
+shot ringing_spam
+adb emu gsm cancel 1400123456
+sleep 3
+# A phone with a PIN, screen off: the lock-screen version (slide to answer).
+adb shell locksettings set-pin 1234 >/dev/null 2>&1
 adb shell input keyevent KEYCODE_SLEEP
 sleep 3
 adb emu gsm call 5557654321
-sleep 6
+sleep 7
 shot ringing_locked
 adb emu gsm cancel 5557654321
 sleep 3
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell locksettings clear --old 1234 >/dev/null 2>&1
 
 echo "::group::errors"
 adb logcat -d -s AndroidRuntime:E ReactNativeJS:E ReactNative:E 'Dialer.*:I' '*:F' | tail -150
