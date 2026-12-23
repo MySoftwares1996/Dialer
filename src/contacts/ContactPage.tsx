@@ -1,5 +1,5 @@
-import React, {useEffect, useMemo, useState} from 'react';
-import {Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions} from 'react-native';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {Animated, Image, Pressable, StyleSheet, Text, View, useWindowDimensions} from 'react-native';
 import {ActionSheet, Confirm, Glass, Grad, Poster, RoundBtn, SheetAction} from '../components/ui';
 import {Icon, IconName} from '../components/Icon';
 import {CallTypeIcon} from '../components/CallTypeIcon';
@@ -125,6 +125,7 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
   };
 
   const posterH = Math.min(height * 0.5, 440);
+  const scrollY = useRef(new Animated.Value(0)).current;
   const white = '#fff';
   const third: {icon: IconName; label: string; onPress: () => void} = video
     ? {icon: 'video', label: 'Video', onPress: () => openAction(video, 'the video call')}
@@ -134,7 +135,10 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
 
   return (
     <View style={{flex: 1}}>
-      <ScrollView contentContainerStyle={{paddingBottom: 48}}>
+      <Animated.ScrollView
+        contentContainerStyle={{paddingBottom: 48}}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{nativeEvent: {contentOffset: {y: scrollY}}}], {useNativeDriver: true})}>
         <Poster colors={meshFor(known ? name : null)} style={{height: posterH, justifyContent: 'flex-end'}} shade={0.32}>
           {form?.photoUri ? (
             <>
@@ -274,7 +278,18 @@ export function ContactPage({route, onBack}: {route: PageRoute; onBack: () => vo
           {first ? <ActionLine index={1} label="Block Caller" icon="block" red onPress={() => setConfirmBlock(true)} /> : null}
           {route.kind === 'contact' ? <ActionLine index={1} label="Delete Contact" icon="trash" red onPress={() => setConfirmDelete(true)} /> : null}
         </Card>
-      </ScrollView>
+      </Animated.ScrollView>
+
+      {/* Once the poster has scrolled away, a plain bar with the name keeps Back and Edit readable. */}
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: 'absolute', top: 0, left: 0, right: 0, height: topInset() + 54, backgroundColor: t.bg, justifyContent: 'flex-end', paddingBottom: 14,
+          borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line,
+          opacity: scrollY.interpolate({inputRange: [posterH - 150, posterH - 90], outputRange: [0, 1], extrapolate: 'clamp'}),
+        }}>
+        <Text numberOfLines={1} style={{color: t.text, fontSize: 17, fontWeight: '700', textAlign: 'center', marginHorizontal: 84}}>{name}</Text>
+      </Animated.View>
 
       {/* Back and Edit float over the poster. */}
       <View pointerEvents="box-none" style={{position: 'absolute', top: topInset() + 6, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between'}}>

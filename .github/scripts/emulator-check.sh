@@ -62,7 +62,7 @@ sleep 3
 adb shell input tap 497 68
 sleep 4
 shot settings
-adb shell input tap 270 483
+adb shell input tap 270 360
 sleep 3
 shot voice
 adb shell input keyevent KEYCODE_BACK
