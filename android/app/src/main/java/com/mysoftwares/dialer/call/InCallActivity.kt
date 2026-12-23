@@ -25,10 +25,13 @@ class InCallActivity : ReactActivity() {
     override fun onResume() {
         super.onResume()
         com.mysoftwares.dialer.diag.StallWatch.start()
+        CallNotifier.screenShowing = true
+        CallNotifier.update(this) // the banner goes away: the call screen is already showing
     }
 
     override fun onPause() {
         com.mysoftwares.dialer.diag.StallWatch.stop()
+        CallNotifier.screenShowing = false
         super.onPause()
     }
 

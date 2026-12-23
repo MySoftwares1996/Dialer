@@ -15,6 +15,9 @@ object CallNotifier {
     private const val CH_ONGOING = "ongoing_call"
     private const val ID = 1
 
+    /** True while the call screen is on show: the ringing notification then stays quiet instead of popping a banner over it. */
+    @Volatile var screenShowing = false
+
     const val ACTION_ANSWER = "com.mysoftwares.dialer.ANSWER"
     const val ACTION_HANGUP = "com.mysoftwares.dialer.HANGUP"
     const val ACTION_SPEAKER = "com.mysoftwares.dialer.SPEAKER"
@@ -43,16 +46,17 @@ object CallNotifier {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val ringing = ui.state == Call.STATE_RINGING
-        val b = NotificationCompat.Builder(ctx, if (ringing) CH_INCOMING else CH_ONGOING)
+        val loud = ringing && !screenShowing
+        val b = NotificationCompat.Builder(ctx, if (loud) CH_INCOMING else CH_ONGOING)
             .setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle(title)
             .setContentText(ctx.getString(if (ringing) R.string.incoming_call else R.string.ongoing_call))
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setContentIntent(open)
-            .setPriority(if (ringing) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
+            .setPriority(if (loud) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
         if (ringing) {
-            b.setFullScreenIntent(open, true)
+            if (loud) b.setFullScreenIntent(open, true)
             b.addAction(0, ctx.getString(R.string.decline), action(ctx, ACTION_HANGUP, 1))
             b.addAction(
                 0, ctx.getString(R.string.answer),
