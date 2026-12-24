@@ -254,7 +254,6 @@ function CallsPage() {
       </Group>
       <Group header="During calls">
         <Toggle label="Keep Screen On" value={get('keep_screen')} onChange={v => set('keep_screen', v)} />
-        <Toggle label="Voice Bars Follow the Sound" hint="Uses the microphone during calls to move the bars. Nothing is recorded." value={get('voice_bars')} onChange={v => set('voice_bars', v)} />
       </Group>
     </ScrollView>
   );

@@ -1,8 +1,7 @@
-import React, {memo, useEffect, useRef, useState} from 'react';
-import {Animated, Easing, Text, View} from 'react-native';
-import {CallUi, Native, onNativeRaw, quiet} from '../native';
-import {P, ask} from '../permissions';
-import {getPref, setPref} from '../prefs';
+import React, {memo, useEffect, useState} from 'react';
+import {Animated, Text, View} from 'react-native';
+import {CallUi, Native} from '../native';
+import {getPref} from '../prefs';
 import {elapsedSec, formatElapsed} from '../logic/format';
 import {formatNumber, isBlankNumber} from '../logic/dial';
 import {initialsOf} from '../logic/contactForm';
@@ -31,89 +30,6 @@ export const Elapsed = memo(function Elapsed({since, style}: {since: number; sty
   }, [since]);
   return <Text style={[{color: INK, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums']}, style]}>{formatElapsed(elapsedSec(since, now))}</Text>;
 });
-
-/**
- * The voice display: a glass pill with mirrored rounded bars that glide from cyan to violet. The bars follow the
- * real loudness measured by the phone (microphone, and the output mix where the phone allows it): loud talking
- * lifts them, a quiet voice keeps them low, silence leaves them flat. Without microphone permission (or if
- * the phone gives no reading) they fall back to a gentle design animation.
- */
-export const BARS = 35;
-export const STEPS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
-const FLAT = 0.08;
-export function mix(a: number[], b: number[], k: number) {
-  return a.map((x, i) => Math.round(x + (b[i] - x) * k));
-}
-function envelopeOf(i: number) {
-  const mid = (BARS - 1) / 2;
-  return 1 - Math.pow(Math.abs(i - mid) / (mid + 1), 1.6); // tall in the middle, short at the edges
-}
-export function Waves({live, big}: {live: boolean; big?: boolean}) {
-  const v = useRef(new Animated.Value(0)).current;
-  const heights = useRef(Array.from({length: BARS}, () => new Animated.Value(FLAT))).current;
-  const [real, setReal] = useState(false);
-
-  // Real loudness: start the native reader while the call is live.
-  useEffect(() => {
-    if (!live) return;
-    let off: (() => void) | null = null;
-    let alive = true;
-    (async () => {
-      if (getPref('voice_bars') && !(await Native.hasPermission(P.RECORD_AUDIO)) && !getPref('asked_mic')) {
-        setPref('asked_mic', true);
-        await ask(P.RECORD_AUDIO);
-      }
-      if (!alive || !getPref('voice_bars') || !(await Native.startCallLevel())) return;
-      off = onNativeRaw('callLevel', payload => {
-        const level = Math.min(1, Math.max(0, parseFloat(payload ?? '0') || 0));
-        heights.forEach((h, i) => {
-          const target = Math.max(FLAT, level * (0.3 + 0.7 * envelopeOf(i)) * (0.65 + 0.35 * Math.random()));
-          Animated.timing(h, {toValue: target, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true}).start();
-        });
-      });
-      setReal(true);
-    })().catch(quiet);
-    return () => {
-      alive = false;
-      off?.();
-      Native.stopCallLevel();
-      setReal(false);
-      heights.forEach(h => h.setValue(FLAT));
-    };
-  }, [live, heights]);
-
-  // Fallback design animation.
-  useEffect(() => {
-    if (!live || real) return;
-    const loop = Animated.loop(Animated.timing(v, {toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true}));
-    loop.start();
-    return () => {
-      loop.stop();
-      v.setValue(0);
-    };
-  }, [live, real, v]);
-
-  const from = [90, 220, 250];
-  const to = [190, 100, 245];
-  return (
-    <Glass radius={30} style={{alignSelf: 'center', width: big ? '90%' : undefined, height: big ? 150 : 84, paddingHorizontal: 22, marginTop: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center'}} pointerEvents="none">
-      {Array.from({length: BARS}, (_, i) => {
-        const envelope = envelopeOf(i);
-        const out = STEPS.map(x => (live ? Math.max(0.1, envelope * (0.35 + 0.65 * Math.abs(Math.sin(Math.PI * (x * 2 + i / 5))))) : 0.1));
-        const [r, g, bl] = mix(from, to, i / (BARS - 1));
-        return (
-          <Animated.View
-            key={i}
-            style={{
-              width: 4, height: big ? 126 : 60, marginHorizontal: 2.2, borderRadius: 2, backgroundColor: `rgb(${r},${g},${bl})`,
-              transform: [{scaleY: real ? heights[i] : v.interpolate({inputRange: STEPS, outputRange: out})}],
-            }}
-          />
-        );
-      })}
-    </Glass>
-  );
-}
 
 /** Soft rings that ripple out from the caller's picture while the phone rings. */
 export function Pulse({size}: {size: number}) {

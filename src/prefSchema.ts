@@ -24,11 +24,9 @@ export const PREF_DEFAULTS = {
   focus_allow: 0, // who rings in Focus: 0 favourites only, 1 all contacts
   focus_repeat: true,
   focus_until: '0', // when a timed Focus Now ends (ms since 1970, as text); '0' = until turned off
-  voice_bars: true, // the call screen's bars follow the real sound (uses the microphone)
   hide_lock: false, // hide who called on the lock screen
   app_lock: false, // ask for the screen lock / fingerprint to open the app
   missed_digest: true,
-  asked_mic: false, // the voice bars asked for the microphone once
   retention_days: 0,
   onboarded: false,
   default_sim: null as string | null,

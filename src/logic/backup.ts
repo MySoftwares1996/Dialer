@@ -3,7 +3,7 @@ import {PREF_DEFAULTS} from '../prefSchema';
 /** Settings backup: the app's saved settings as one piece of text you can keep anywhere. */
 const MARK = 'dialer-backup';
 // Things that describe this install rather than the person's choices.
-const SKIP = new Set(['skipped_version', 'update_error', 'onboarded', 'consent', 'asked_mic', 'focus_until', 'app_lock']);
+const SKIP = new Set(['skipped_version', 'update_error', 'onboarded', 'consent', 'focus_until', 'app_lock']);
 
 type Value = boolean | number | string;
 

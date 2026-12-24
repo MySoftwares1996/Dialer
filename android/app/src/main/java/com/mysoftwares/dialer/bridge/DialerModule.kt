@@ -402,9 +402,6 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         }
     }
 
-    /** Starts the live loudness readings for the voice bars ("callLevel" events). False without microphone permission. */
-    @ReactMethod fun startCallLevel(promise: Promise) = sync(promise) { com.mysoftwares.dialer.call.CallLevel.start(rc) }
-    @ReactMethod fun stopCallLevel(promise: Promise) = sync(promise) { com.mysoftwares.dialer.call.CallLevel.stop(); true }
     @ReactMethod fun clearEnded(promise: Promise) = main(promise) { CallManager.clearEnded(); true }
 
     @ReactMethod fun startRecording(label: String, promise: Promise) = main(promise) { CallRecorder.start(rc, label); true }

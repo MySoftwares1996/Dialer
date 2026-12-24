@@ -14,7 +14,7 @@ import {Tap} from '../components/Tap';
 import {topInset} from '../components/insets';
 import {ActionSheet, Confirm, Glass, RoundBtn, Sheet} from '../components/ui';
 import {ContactUIProvider} from '../contacts/ContactUI';
-import {ON, INK, DIM, Elapsed, Waves, Caller, Capsule, capText, useSize, endCall} from './shared';
+import {ON, INK, DIM, Elapsed, Caller, Capsule, capText, useSize, endCall} from './shared';
 import {Ringing} from './Ringing';
 import {Ended} from './Ended';
 
@@ -266,15 +266,9 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
           <Caller ui={ui} line={line} digits={pad ? digits : undefined} />
         )}
       </View>
-      {compact ? (
-        <View style={{flex: 1, justifyContent: 'center'}}>
-          <Waves live={!mutedOn} big />
-        </View>
-      ) : null}
       <View style={{alignItems: 'center', paddingBottom: 30, flex: landscape ? 1 : undefined, justifyContent: 'center'}}>
         {pad ? keypad : (
           <>
-            {landscape ? <Waves live={!mutedOn} /> : null}
             <Glass radius={34} style={{paddingVertical: 12, paddingHorizontal: 8, marginTop: 10, marginBottom: 18, alignItems: 'center'}}>
               <View style={{width: 38, height: 4, borderRadius: 2, backgroundColor: 'rgba(0,0,0,0.18)', marginBottom: 10}} />
               {recordPill}
