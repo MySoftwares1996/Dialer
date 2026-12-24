@@ -98,3 +98,18 @@ class FocusFollowUpTest {
         assertEquals(2, p[1].missedCount)
     }
 }
+
+class FocusTimingTest {
+    @Test fun timedFocusNowRunsOut() {
+        assertTrue(FocusMode.manualOn(true, 0L, 5_000L))
+        assertTrue(FocusMode.manualOn(true, 10_000L, 5_000L))
+        assertFalse(FocusMode.manualOn(true, 10_000L, 10_000L))
+        assertFalse(FocusMode.manualOn(false, 0L, 5_000L))
+    }
+
+    @Test fun oldSilencedCallersAreForgotten() {
+        val now = 10 * FocusMode.DAY_MS
+        val gone = FocusMode.expired(mapOf("old" to now - 2 * FocusMode.DAY_MS, "fresh" to now - 1000), now)
+        assertEquals(listOf("old"), gone)
+    }
+}

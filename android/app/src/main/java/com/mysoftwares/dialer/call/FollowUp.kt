@@ -78,15 +78,15 @@ class DigestWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
+        val b = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle(ctx.resources.getQuantityString(R.plurals.digest_title, pending.size, pending.size))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .setContentIntent(open)
-            .build()
-        runCatching { nm.notify(ID, n) } // POST_NOTIFICATIONS may be denied
+        LockScreenPrivacy.apply(ctx, b, CHANNEL, ctx.getString(R.string.digest_channel))
+        runCatching { nm.notify(ID, b.build()) } // POST_NOTIFICATIONS may be denied
     }
 
     companion object {

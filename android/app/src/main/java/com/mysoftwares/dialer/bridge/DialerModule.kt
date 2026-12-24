@@ -374,6 +374,34 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     @ReactMethod fun sendDtmf(digit: String, promise: Promise) = main(promise) { digit.firstOrNull()?.let { CallManager.sendDtmf(it) }; true }
     @ReactMethod fun splitParticipant(key: Int, promise: Promise) = main(promise) { CallManager.splitParticipant(key); true }
     @ReactMethod fun dropParticipant(key: Int, promise: Promise) = main(promise) { CallManager.dropParticipant(key); true }
+    private var asking = false
+
+    /** Shows the phone's fingerprint / face / screen-lock prompt. Resolves "ok", "failed" or "unavailable" (no lock set up). */
+    @ReactMethod fun authenticate(title: String, promise: Promise) {
+        val act = currentActivity as? androidx.fragment.app.FragmentActivity ?: return promise.resolve("unavailable")
+        UiThreadUtil.runOnUiThread {
+            val allowed = androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK or androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            if (androidx.biometric.BiometricManager.from(act).canAuthenticate(allowed) != androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS) {
+                return@runOnUiThread promise.resolve("unavailable")
+            }
+            if (asking) return@runOnUiThread promise.resolve("failed")
+            asking = true
+            val prompt = androidx.biometric.BiometricPrompt(
+                act, androidx.core.content.ContextCompat.getMainExecutor(act),
+                object : androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: androidx.biometric.BiometricPrompt.AuthenticationResult) {
+                        asking = false; promise.resolve("ok")
+                    }
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        asking = false; promise.resolve("failed")
+                    }
+                },
+            )
+            val info = androidx.biometric.BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(allowed).build()
+            runCatching { prompt.authenticate(info) }.onFailure { asking = false; promise.resolve("failed") }
+        }
+    }
+
     /** Starts the live loudness readings for the voice bars ("callLevel" events). False without microphone permission. */
     @ReactMethod fun startCallLevel(promise: Promise) = sync(promise) { com.mysoftwares.dialer.call.CallLevel.start(rc) }
     @ReactMethod fun stopCallLevel(promise: Promise) = sync(promise) { com.mysoftwares.dialer.call.CallLevel.stop(); true }

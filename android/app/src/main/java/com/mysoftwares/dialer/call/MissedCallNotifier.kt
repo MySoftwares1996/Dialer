@@ -69,6 +69,7 @@ object MissedCallNotifier {
                 ),
             )
         }
+        LockScreenPrivacy.apply(ctx, b, CHANNEL, ctx.getString(R.string.missed_call))
         runCatching { nm.notify(id, b.build()) } // POST_NOTIFICATIONS may be denied
     }
 }

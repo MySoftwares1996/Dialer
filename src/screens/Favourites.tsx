@@ -135,7 +135,7 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
                   <View style={{marginRight: 13}}>
                     <Avatar name={c?.name ?? null} uri={c?.photoUri} size={36} />
                     <View style={{position: 'absolute', right: -4, bottom: -4, width: 20, height: 20, borderRadius: 10, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: t.solid}}>
-                      <Text style={{color: '#fff', fontSize: 10.5, fontWeight: '800'}}>{s.digit}</Text>
+                      <Text style={{color: '#fff', fontSize: 11.5, fontWeight: '800'}}>{s.digit}</Text>
                     </View>
                   </View>
                 }

@@ -5,6 +5,8 @@ export interface DuplicateGroup {
   /** Stable id (the sorted contact ids), used to remember "not a duplicate". */
   key: string;
   reason: 'number' | 'name' | 'both';
+  /** True when someone in the group shares a phone number. Same-name-only groups are only "maybe" (two people can be called Ravi). */
+  likely: boolean;
   people: ContactPerson[];
 }
 
@@ -68,9 +70,9 @@ export function findDuplicates(people: ContactPerson[], dismissed: ReadonlySet<s
     if (dismissed.has(key)) return;
     const n = list.some(p => sharedNumber.has(p.contactId));
     const m = list.some(p => sharedName.has(p.contactId));
-    out.push({key, reason: n && m ? 'both' : n ? 'number' : 'name', people: list});
+    out.push({key, reason: n && m ? 'both' : n ? 'number' : 'name', likely: n, people: list});
   });
-  return out.sort((a, b) => b.people.length - a.people.length || a.people[0].name.localeCompare(b.people[0].name));
+  return out.sort((a, b) => Number(b.likely) - Number(a.likely) || b.people.length - a.people.length || a.people[0].name.localeCompare(b.people[0].name));
 }
 
 /** Contacts saved with only a number as their name. */

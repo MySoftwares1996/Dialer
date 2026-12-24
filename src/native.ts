@@ -174,6 +174,8 @@ export const Native = {
 
   version: async () => parse<VersionInfo>(await N.getVersionInfo()),
   /** Adds a line to the on-phone activity log (Settings > About > Diagnostics). Never throws. */
+  /** Asks for the phone's fingerprint, face or screen lock. 'unavailable' when the phone has none set up. */
+  authenticate: (title: string) => N.authenticate(title) as Promise<'ok' | 'failed' | 'unavailable'>,
   startCallLevel: () => yes(N.startCallLevel()),
   stopCallLevel: () => { try { N.stopCallLevel().catch(() => {}); } catch {} },
   saveBackupFile: (name: string, text: string) => yes(N.saveBackupFile(name, text)),

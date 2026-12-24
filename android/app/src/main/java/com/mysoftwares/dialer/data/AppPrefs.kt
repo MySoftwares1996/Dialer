@@ -77,11 +77,16 @@ object AppPrefs {
 
     /** Focus mode: only favourites (or all contacts) ring; see [com.mysoftwares.dialer.call.FocusMode]. */
     fun focusNow(ctx: Context) = p(ctx).getBoolean("focus_now", false)
+    /** When a timed "Focus Now" ends, in ms since 1970; 0 = until turned off. */
+    fun focusUntil(ctx: Context) = p(ctx).getString("focus_until", null)?.toLongOrNull() ?: 0L
     fun focusScheduled(ctx: Context) = p(ctx).getBoolean("focus_sched", false)
     fun focusFrom(ctx: Context) = p(ctx).getInt("focus_from", 22 * 60)
     fun focusTo(ctx: Context) = p(ctx).getInt("focus_to", 7 * 60)
     fun focusAllowAllSaved(ctx: Context) = p(ctx).getInt("focus_allow", 0) == 1
     fun focusRepeatRings(ctx: Context) = p(ctx).getBoolean("focus_repeat", true)
+
+    /** Missed-call and reminder notifications show only "Missed call" on the lock screen, not who it was. */
+    fun hideOnLockScreen(ctx: Context) = p(ctx).getBoolean("hide_lock", false)
 
     /** A morning notification listing missed calls you have not returned. */
     fun missedDigest(ctx: Context) = p(ctx).getBoolean("missed_digest", true)

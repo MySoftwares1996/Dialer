@@ -24,7 +24,7 @@ function readDismissed(): Set<string> {
   }
 }
 
-const REASONS = {number: 'Same phone number', name: 'Same name', both: 'Same name and number'} as const;
+const REASONS = {number: 'Same phone number', name: 'Same name, different numbers', both: 'Same name and number'} as const;
 
 /** Settings › Clean Up Contacts: finds people saved twice and links them into one (nothing is deleted). */
 export function CleanerScreen() {
@@ -68,8 +68,12 @@ export function CleanerScreen() {
           {`${groups.length} possible ${groups.length === 1 ? 'duplicate' : 'duplicates'}. Merging links the contacts into one person. Nothing is deleted, and you can unlink them later in the Contacts app.`}
         </Text>
       ) : null}
-      {groups.map(g => (
-        <Glass key={g.key} radius={22} style={{marginHorizontal: 16, marginTop: 14, padding: 14}}>
+      {groups.map((g, i) => (
+        <React.Fragment key={g.key}>
+        {g.likely !== (groups[i - 1]?.likely ?? !g.likely) || i === 0 ? (
+          <Text style={{color: t.text, fontSize: 18, fontWeight: '800', marginHorizontal: 22, marginTop: 20}}>{g.likely ? 'Likely duplicates' : 'Maybe the same person'}</Text>
+        ) : null}
+        <Glass radius={22} style={{marginHorizontal: 16, marginTop: 14, padding: 14}}>
           <Text style={{color: t.sub, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.4, marginBottom: 8}}>{REASONS[g.reason].toUpperCase()}</Text>
           {g.people.map(p => (
             <View key={p.contactId} style={{flexDirection: 'row', alignItems: 'center', paddingVertical: 6}}>
@@ -85,6 +89,7 @@ export function CleanerScreen() {
             <Button label="Not a duplicate" kind="gray" size="small" onPress={() => dismiss(g)} />
           </View>
         </Glass>
+        </React.Fragment>
       ))}
       {nameless.length > 0 ? (
         <Group header="Saved without a name" footer="These are saved with only a number. Open one to add a name.">
@@ -96,7 +101,7 @@ export function CleanerScreen() {
       <Confirm
         visible={confirm != null}
         title="Merge these contacts?"
-        message={confirm ? confirm.people.map(p => p.name).join(', ') : undefined}
+        message={confirm ? `${confirm.people.map(p => p.name).join(', ')}${confirm.likely ? '' : '\n\nThey have different numbers, so they may be two different people.'}` : undefined}
         confirm={busy ? 'Merging…' : 'Merge'}
         confirmDisabled={busy}
         onConfirm={() => confirm && merge(confirm)}

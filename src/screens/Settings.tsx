@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {ScrollView, Text, View} from 'react-native';
 import Svg, {Circle} from 'react-native-svg';
-import {Button, Cell, Confirm, Glass, Group, Segmented, Switch} from '../components/ui';
+import {ActionSheet, Button, Cell, Confirm, Glass, Group, Segmented, Switch} from '../components/ui';
 import {AppIcon} from '../components/AppIcon';
 import {Icon} from '../components/Icon';
 import {Tap} from '../components/Tap';
@@ -19,7 +19,7 @@ import {useData} from '../data';
 import {RecordingsCard} from './RecordingsCard';
 import {BlockedScreen} from './Blocked';
 import {CleanerScreen} from './Cleaner';
-import {focusSummary, stepTime, timeLabel} from '../logic/focus';
+import {focusSummary, manualOn, nextOccurrence, stepTime, timeLabel} from '../logic/focus';
 
 export type SettingsPage = 'calls' | 'voice' | 'recordings' | 'blocked' | 'cleaner' | 'updates' | 'display' | 'about';
 export const PAGE_TITLES: Record<SettingsPage, string> = {
@@ -164,13 +164,30 @@ function TimeRow({title, minutes, onChange}: {title: string; minutes: number; on
 /** Focus mode: only favourites ring; everyone else rings silently and shows up as a missed call. */
 function FocusGroup() {
   const {get, set} = usePrefs();
-  const now = new Date();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const settings = {now: get('focus_now'), scheduled: get('focus_sched'), from: get('focus_from'), to: get('focus_to')};
+  const [choose, setChoose] = useState(false);
+  const nowMs = Date.now();
+  const settings = {now: get('focus_now'), until: Number(get('focus_until')) || 0, scheduled: get('focus_sched'), from: get('focus_from'), to: get('focus_to')};
+  const on = manualOn(settings, nowMs);
+  const start = (untilMs: number) => {
+    set('focus_until', String(untilMs));
+    set('focus_now', true);
+    setChoose(false);
+  };
   return (
     <>
-      <Group header="Focus" footer={`${focusSummary(settings, nowMin)} Others ring silently and still appear in Recents.`}>
-        <Toggle label="Focus Now" hint="Only favourites ring" value={get('focus_now')} onChange={v => set('focus_now', v)} />
+      <Group header="Focus" footer={`${focusSummary(settings, nowMs)} Others ring silently and still appear in Recents.`}>
+        <Toggle
+          label="Focus Now"
+          hint="Only favourites ring"
+          value={on}
+          onChange={v => {
+            if (v) setChoose(true);
+            else {
+              set('focus_now', false);
+              set('focus_until', '0');
+            }
+          }}
+        />
         <Toggle label="Daily Schedule" value={get('focus_sched')} onChange={v => set('focus_sched', v)} />
         {get('focus_sched') ? <TimeRow title="From" minutes={get('focus_from')} onChange={m => set('focus_from', m)} /> : null}
         {get('focus_sched') ? <TimeRow title="Until" minutes={get('focus_to')} onChange={m => set('focus_to', m)} /> : null}
@@ -181,6 +198,17 @@ function FocusGroup() {
           <Segmented options={['Favourites only', 'All contacts']} selected={get('focus_allow') as number} onSelect={i => set('focus_allow', i)} />
         </View>
       </Group>
+      <ActionSheet
+        visible={choose}
+        onClose={() => setChoose(false)}
+        title="Turn on Focus"
+        message="Only favourites will ring. Others ring silently."
+        actions={[
+          {label: 'For 1 hour', icon: 'clock', onPress: () => start(Date.now() + 3600_000)},
+          {label: `Until ${timeLabel(get('focus_to'))}`, icon: 'clock', onPress: () => start(nextOccurrence(get('focus_to'), Date.now()))},
+          {label: 'Until I turn it off', icon: 'clock', onPress: () => start(0)},
+        ]}
+      />
     </>
   );
 }
@@ -222,9 +250,11 @@ function CallsPage() {
       </Group>
       <Group header="Missed calls" footer="Missed-call notifications get an In 15 min button. The summary arrives about 9 am and lists people you haven't called back.">
         <Toggle label="Morning Summary" hint="Who you missed and haven't called back" value={get('missed_digest')} onChange={v => set('missed_digest', v)} />
+        <Toggle label="Hide Callers on Lock Screen" hint="Shows only Missed call until you unlock" value={get('hide_lock')} onChange={v => set('hide_lock', v)} />
       </Group>
       <Group header="During calls">
         <Toggle label="Keep Screen On" value={get('keep_screen')} onChange={v => set('keep_screen', v)} />
+        <Toggle label="Voice Bars Follow the Sound" hint="Uses the microphone during calls to move the bars. Nothing is recorded." value={get('voice_bars')} onChange={v => set('voice_bars', v)} />
       </Group>
     </ScrollView>
   );
@@ -254,6 +284,17 @@ function DisplayPage() {
       <Group header="Keypad">
         <Toggle label="Dial Tones" value={get('dial_tones')} onChange={v => set('dial_tones', v)} />
         <Toggle label="Vibrate on Key Press" value={get('dial_vibrate')} onChange={v => set('dial_vibrate', v)} />
+      </Group>
+      <Group header="Privacy" footer="Asks for your fingerprint, face or screen lock to open the app, and again after it has been away for 30 seconds. Incoming calls are never blocked.">
+        <Toggle
+          label="Lock Dialer"
+          value={get('app_lock')}
+          onChange={async v => {
+            const r = await Native.authenticate(v ? 'Turn on Dialer lock' : 'Turn off Dialer lock').catch(() => 'failed' as const);
+            if (r === 'unavailable') toast("Set a screen lock or fingerprint in your phone's settings first.");
+            else if (r === 'ok') set('app_lock', v);
+          }}
+        />
       </Group>
       <Group header="Call screen">
         <Toggle label="Larger Buttons" value={get('big_buttons')} onChange={v => set('big_buttons', v)} />

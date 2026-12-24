@@ -59,11 +59,11 @@ export function Waves({live, big}: {live: boolean; big?: boolean}) {
     let off: (() => void) | null = null;
     let alive = true;
     (async () => {
-      if (!(await Native.hasPermission(P.RECORD_AUDIO)) && !getPref('asked_mic')) {
+      if (getPref('voice_bars') && !(await Native.hasPermission(P.RECORD_AUDIO)) && !getPref('asked_mic')) {
         setPref('asked_mic', true);
         await ask(P.RECORD_AUDIO);
       }
-      if (!alive || !(await Native.startCallLevel())) return;
+      if (!alive || !getPref('voice_bars') || !(await Native.startCallLevel())) return;
       off = onNativeRaw('callLevel', payload => {
         const level = Math.min(1, Math.max(0, parseFloat(payload ?? '0') || 0));
         heights.forEach((h, i) => {

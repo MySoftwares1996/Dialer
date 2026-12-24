@@ -8,6 +8,7 @@ package com.mysoftwares.dialer.call
  */
 object FocusMode {
     const val REPEAT_WINDOW_MS = 3 * 60 * 1000L
+    const val DAY_MS = 24 * 60 * 60 * 1000L
 
     enum class Verdict { RING, SILENCE }
 
@@ -17,6 +18,13 @@ object FocusMode {
         from < to -> now in from until to
         else -> now >= from || now < to
     }
+
+    /** "Focus Now" is on and, if it was timed, has not run out. [untilMs] 0 means until turned off. */
+    fun manualOn(on: Boolean, untilMs: Long, nowMs: Long): Boolean = on && (untilMs == 0L || nowMs < untilMs)
+
+    /** Remembered callers older than [maxAgeMs]: they can no longer trigger the quick-second-call rule, so they are forgotten. */
+    fun expired(entries: Map<String, Long>, nowMs: Long, maxAgeMs: Long = DAY_MS): List<String> =
+        entries.filter { (_, at) -> nowMs - at > maxAgeMs }.keys.toList()
 
     fun active(manual: Boolean, scheduled: Boolean, from: Int, to: Int, now: Int): Boolean =
         manual || (scheduled && inWindow(from, to, now))

@@ -41,11 +41,14 @@ class SpamScreeningService : CallScreeningService() {
     private fun focusSilences(number: String?, saved: Boolean): Boolean {
         val cal = java.util.Calendar.getInstance()
         val minutes = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
-        if (!FocusMode.active(AppPrefs.focusNow(this), AppPrefs.focusScheduled(this), AppPrefs.focusFrom(this), AppPrefs.focusTo(this), minutes)) return false
+        val now = System.currentTimeMillis()
+        val manual = FocusMode.manualOn(AppPrefs.focusNow(this), AppPrefs.focusUntil(this), now)
+        if (!FocusMode.active(manual, AppPrefs.focusScheduled(this), AppPrefs.focusFrom(this), AppPrefs.focusTo(this), minutes)) return false
         val key = FocusMode.keyOf(number)
         val store = getSharedPreferences("focus_calls", MODE_PRIVATE)
+        // Forget callers from earlier days: only the last three minutes matter.
+        store.all.mapValues { (it.value as? Long) ?: 0L }.let { all -> FocusMode.expired(all, now).forEach { store.edit().remove(it).apply() } }
         val last = key?.let { store.getLong(it, 0L).takeIf { t -> t > 0 } }
-        val now = System.currentTimeMillis()
         val verdict = FocusMode.verdict(
             active = true,
             favourite = number != null && isFavourite(number),

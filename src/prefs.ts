@@ -1,39 +1,8 @@
 import {useSyncExternalStore} from 'react';
 import {Native, quiet} from './native';
 
-/** Settings live in the same SharedPreferences file the native side reads (same keys, same defaults). */
-export const PREF_DEFAULTS = {
-  auto_update: true,
-  update_mobile: false,
-  ask_record: false,
-  consent: false,
-  dial_tones: true,
-  dial_vibrate: true,
-  theme_mode: 0, // 0 system, 1 dark, 2 light
-  flash_ring: false,
-  flip_silence: false,
-  keep_screen: false,
-  block_spam: true,
-  prefer_earpiece: false,
-  community_spam: true,
-  silence_unknown: false,
-  big_buttons: false,
-  call_style: 0, // incoming call screen: 0 slide to answer, 1 Accept / Decline buttons
-  speak_caller: false,
-  focus_now: false,
-  focus_sched: false,
-  focus_from: 22 * 60, // minutes after midnight
-  focus_to: 7 * 60,
-  focus_allow: 0, // who rings in Focus: 0 favourites only, 1 all contacts
-  focus_repeat: true,
-  missed_digest: true,
-  asked_mic: false, // the voice bars asked for the microphone once
-  retention_days: 0,
-  onboarded: false,
-  default_sim: null as string | null,
-  skipped_version: null as string | null,
-  update_error: null as string | null,
-};
+import {PREF_DEFAULTS} from './prefSchema';
+export {PREF_DEFAULTS};
 export type PrefKey = keyof typeof PREF_DEFAULTS;
 
 type Raw = Record<string, unknown>;

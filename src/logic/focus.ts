@@ -20,19 +20,42 @@ export function stepTime(minutes: number, step: number): number {
 
 export interface FocusSettings {
   now: boolean;
+  /** When a timed "Focus Now" ends (ms since 1970); 0 = until it is turned off. */
+  until: number;
   scheduled: boolean;
   from: number;
   to: number;
 }
 
-export function focusActive(s: FocusSettings, nowMinutes: number): boolean {
-  return s.now || (s.scheduled && inWindow(s.from, s.to, nowMinutes));
+/** "Focus Now" is on and has not run out. */
+export function manualOn(s: Pick<FocusSettings, 'now' | 'until'>, nowMs: number): boolean {
+  return s.now && (s.until === 0 || nowMs < s.until);
+}
+
+export function focusActive(s: FocusSettings, nowMs: number): boolean {
+  const d = new Date(nowMs);
+  return manualOn(s, nowMs) || (s.scheduled && inWindow(s.from, s.to, d.getHours() * 60 + d.getMinutes()));
+}
+
+/** The next time the clock reads `minutes` after midnight (today if still ahead, otherwise tomorrow). */
+export function nextOccurrence(minutes: number, nowMs: number): number {
+  const d = new Date(nowMs);
+  d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+  if (d.getTime() <= nowMs) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+
+function clockOf(ms: number): string {
+  const d = new Date(ms);
+  return timeLabel(d.getHours() * 60 + d.getMinutes());
 }
 
 /** One line telling the user where Focus stands. */
-export function focusSummary(s: FocusSettings, nowMinutes: number): string {
-  if (s.now) return 'Focus is on until you turn it off.';
-  if (s.scheduled && inWindow(s.from, s.to, nowMinutes)) return `Focus is on until ${timeLabel(s.to)}.`;
+export function focusSummary(s: FocusSettings, nowMs: number): string {
+  if (manualOn(s, nowMs)) return s.until === 0 ? 'Focus is on until you turn it off.' : `Focus is on until ${clockOf(s.until)}.`;
+  const d = new Date(nowMs);
+  const nowMin = d.getHours() * 60 + d.getMinutes();
+  if (s.scheduled && inWindow(s.from, s.to, nowMin)) return `Focus is on until ${timeLabel(s.to)}.`;
   if (s.scheduled) return `Focus is off. It starts at ${timeLabel(s.from)}.`;
   return 'Focus is off.';
 }

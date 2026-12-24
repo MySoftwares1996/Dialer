@@ -8,6 +8,7 @@ import {CALL_STATE, CallUi, Native, onNative, quiet} from './native';
 import {P} from './permissions';
 import {loadPrefs, setPref, usePrefs} from './prefs';
 import {useTheme} from './theme';
+import {LockGate} from './components/LockGate';
 import {Icon} from './components/Icon';
 import {Tap} from './components/Tap';
 import {BarTab, useGlassBar} from './components/GlassBar';
@@ -48,13 +49,15 @@ interface LaunchProps {
 export default function App(props: LaunchProps) {
   return (
     <GestureHandlerRootView style={{flex: 1}}>
-      <DataProvider>
-        <DialProvider>
-          <ContactUIProvider>
-            <Main {...props} />
-          </ContactUIProvider>
-        </DialProvider>
-      </DataProvider>
+      <LockGate>
+        <DataProvider>
+          <DialProvider>
+            <ContactUIProvider>
+              <Main {...props} />
+            </ContactUIProvider>
+          </DialProvider>
+        </DataProvider>
+      </LockGate>
     </GestureHandlerRootView>
   );
 }

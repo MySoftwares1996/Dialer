@@ -1,4 +1,4 @@
-import {focusActive, focusSummary, inWindow, stepTime, timeLabel} from '../src/logic/focus';
+import {focusActive, focusSummary, inWindow, nextOccurrence, stepTime, timeLabel} from '../src/logic/focus';
 import {findDuplicates, hasRealName, nameKey, unnamed} from '../src/logic/duplicates';
 import type {ContactPerson} from '../src/logic/contacts';
 
@@ -22,13 +22,25 @@ describe('focus', () => {
     expect(stepTime(23 * 60 + 30, 30)).toBe(0);
     expect(stepTime(0, -30)).toBe(23 * 60 + 30);
   });
+  const at = (h: number, m = 0) => new Date(2026, 11, 24, h, m).getTime();
+  const base = {now: false, until: 0, scheduled: true, from: 22 * 60, to: 7 * 60};
   it('summarises the state', () => {
-    const s = {now: false, scheduled: true, from: 22 * 60, to: 7 * 60};
-    expect(focusActive(s, 23 * 60)).toBe(true);
-    expect(focusSummary(s, 23 * 60)).toBe('Focus is on until 7:00 am.');
-    expect(focusSummary(s, 12 * 60)).toBe('Focus is off. It starts at 10:00 pm.');
-    expect(focusSummary({...s, now: true}, 12 * 60)).toBe('Focus is on until you turn it off.');
-    expect(focusSummary({...s, scheduled: false}, 23 * 60)).toBe('Focus is off.');
+    expect(focusActive(base, at(23))).toBe(true);
+    expect(focusSummary(base, at(23))).toBe('Focus is on until 7:00 am.');
+    expect(focusSummary(base, at(12))).toBe('Focus is off. It starts at 10:00 pm.');
+    expect(focusSummary({...base, now: true}, at(12))).toBe('Focus is on until you turn it off.');
+    expect(focusSummary({...base, scheduled: false}, at(23))).toBe('Focus is off.');
+  });
+  it('a timed Focus Now runs out by itself', () => {
+    const timed = {...base, scheduled: false, now: true, until: at(15, 20)};
+    expect(focusActive(timed, at(14, 30))).toBe(true);
+    expect(focusSummary(timed, at(14, 30))).toBe('Focus is on until 3:20 pm.');
+    expect(focusActive(timed, at(15, 20))).toBe(false);
+    expect(focusSummary(timed, at(16))).toBe('Focus is off.');
+  });
+  it('finds the next morning', () => {
+    expect(nextOccurrence(7 * 60, at(23))).toBe(new Date(2026, 11, 25, 7).getTime());
+    expect(nextOccurrence(7 * 60, at(5))).toBe(at(7));
   });
 });
 
@@ -43,6 +55,11 @@ describe('duplicates', () => {
     const g = findDuplicates([person(1, 'Deepika', ['9000000001']), person(2, ' deepika ', ['9000000002'])]);
     expect(g).toHaveLength(1);
     expect(g[0].reason).toBe('name');
+    expect(g[0].likely).toBe(false);
+  });
+  it('puts shared-number groups before same-name-only groups', () => {
+    const g = findDuplicates([person(1, 'Ravi', ['9000000001']), person(2, 'Ravi', ['9000000002']), person(3, 'Sam', ['9000000003']), person(4, 'Samuel', ['9000000003'])]);
+    expect(g.map(x => x.likely)).toEqual([true, false]);
   });
   it('links through both rules into one group', () => {
     const g = findDuplicates([person(1, 'A Kumar', ['9000000001']), person(2, 'Ajay', ['9000000001']), person(3, 'ajay', ['9000000003'])]);

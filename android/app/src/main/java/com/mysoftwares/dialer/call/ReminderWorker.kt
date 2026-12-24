@@ -55,7 +55,7 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
                     .putExtra(MissedCallNotifier.EXTRA_NUMBER, number).putExtra(CallActionReceiver.EXTRA_NOTIFICATION, id),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            val n = NotificationCompat.Builder(ctx, CHANNEL)
+            val b = NotificationCompat.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_call)
                 .setContentTitle(ctx.getString(R.string.reminder_title_fmt, who))
                 .setContentText(ctx.getString(R.string.reminder_text))
@@ -63,8 +63,8 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
                 .setAutoCancel(true)
                 .setContentIntent(open)
                 .addAction(0, ctx.getString(R.string.call_back), callBack)
-                .build()
-            runCatching { nm.notify(id, n) }
+            LockScreenPrivacy.apply(ctx, b, CHANNEL, ctx.getString(R.string.reminders_channel))
+            runCatching { nm.notify(id, b.build()) }
         }
     }
 }

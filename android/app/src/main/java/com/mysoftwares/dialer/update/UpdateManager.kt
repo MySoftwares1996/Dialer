@@ -80,13 +80,16 @@ class UpdateManager(
             }
         }
 
-        info.sha256Url?.let { url ->
-            val expected = httpGet(url).trim().split(Regex("\\s+")).first().lowercase()
-            val actual = digest.digest().joinToString("") { "%02x".format(it) }
-            if (expected != actual) {
-                apk.delete()
-                error("Checksum mismatch - download corrupted, update aborted")
-            }
+        // The checksum is required: without it there is nothing to confirm the download against.
+        val url = info.sha256Url ?: run {
+            apk.delete()
+            error("This release has no checksum file - update aborted")
+        }
+        val expected = httpGet(url).trim().split(Regex("\\s+")).first().lowercase()
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        if (expected != actual) {
+            apk.delete()
+            error("Checksum mismatch - download corrupted, update aborted")
         }
         install(apk)
     }
