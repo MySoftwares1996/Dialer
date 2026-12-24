@@ -22,7 +22,7 @@ adb shell content insert --uri content://com.android.contacts/data --bind raw_co
 adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:"+918466086082" --bind data2:i:2 >/dev/null
 # The same number saved a second time under another name, for the contact cleaner.
 adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n: >/dev/null
-RAW2=$(adb shell content query --uri content://com.android.contacts/raw_contacts --projection _id --sort "_id DESC" | head -1 | sed 's/.*_id=\([0-9]*\).*/\1/')
+RAW2=$((RAW + 1))
 adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW2 --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Zed\\ Dupe --bind data2:s:Zed --bind data3:s:Dupe >/dev/null
 adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW2 --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:"08466086082" --bind data2:i:2 >/dev/null
 echo "raw contacts: first=$RAW second=$RAW2"
