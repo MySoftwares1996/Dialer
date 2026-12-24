@@ -1,7 +1,7 @@
 /** Settings backup: the app's saved settings and call notes as one piece of text you can keep anywhere. */
 const MARK = 'dialer-backup';
 // Things that describe this install rather than the person's choices.
-const SKIP = new Set(['skipped_version', 'update_error', 'onboarded', 'consent']);
+const SKIP = new Set(['skipped_version', 'update_error', 'onboarded', 'consent', 'asked_mic']);
 
 export function buildBackup(prefs: Record<string, unknown>): string {
   const out: Record<string, boolean | number | string> = {};

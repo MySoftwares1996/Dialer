@@ -367,6 +367,9 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
     @ReactMethod fun sendDtmf(digit: String, promise: Promise) = main(promise) { digit.firstOrNull()?.let { CallManager.sendDtmf(it) }; true }
     @ReactMethod fun splitParticipant(key: Int, promise: Promise) = main(promise) { CallManager.splitParticipant(key); true }
     @ReactMethod fun dropParticipant(key: Int, promise: Promise) = main(promise) { CallManager.dropParticipant(key); true }
+    /** Starts the live loudness readings for the voice bars ("callLevel" events). False without microphone permission. */
+    @ReactMethod fun startCallLevel(promise: Promise) = sync(promise) { com.mysoftwares.dialer.call.CallLevel.start(rc) }
+    @ReactMethod fun stopCallLevel(promise: Promise) = sync(promise) { com.mysoftwares.dialer.call.CallLevel.stop(); true }
     @ReactMethod fun clearEnded(promise: Promise) = main(promise) { CallManager.clearEnded(); true }
 
     @ReactMethod fun startRecording(label: String, promise: Promise) = main(promise) { CallRecorder.start(rc, label); true }

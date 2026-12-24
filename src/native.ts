@@ -173,6 +173,8 @@ export const Native = {
 
   version: async () => parse<VersionInfo>(await N.getVersionInfo()),
   /** Adds a line to the on-phone activity log (Settings > About > Diagnostics). Never throws. */
+  startCallLevel: () => yes(N.startCallLevel()),
+  stopCallLevel: () => { try { N.stopCallLevel().catch(() => {}); } catch {} },
   saveBackupFile: (name: string, text: string) => yes(N.saveBackupFile(name, text)),
   openBackupFile: () => N.openBackupFile() as Promise<string | null>,
   readClipboard: () => N.readClipboard() as Promise<string | null>,

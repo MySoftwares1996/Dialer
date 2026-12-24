@@ -20,6 +20,7 @@ export const PREF_DEFAULTS = {
   big_buttons: false,
   call_style: 0, // incoming call screen: 0 slide to answer, 1 Accept / Decline buttons
   speak_caller: false,
+  asked_mic: false, // the voice bars asked for the microphone once
   retention_days: 0,
   onboarded: false,
   default_sim: null as string | null,
