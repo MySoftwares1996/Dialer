@@ -4,7 +4,7 @@ import {Button} from './ui';
 import {Icon} from './Icon';
 import {shouldRelock} from '../logic/lock';
 import {Native, quiet} from '../native';
-import {usePrefs} from '../prefs';
+import {loadPrefs, usePrefs} from '../prefs';
 import {useTheme} from '../theme';
 import {toast} from '../toast';
 
@@ -33,6 +33,11 @@ export function LockGate({children}: {children: React.ReactNode}) {
     } finally {
       asking.current = false;
     }
+  }, []);
+
+  // The gate sits above everything else, so it has to load the settings itself.
+  useEffect(() => {
+    loadPrefs();
   }, []);
 
   useEffect(() => {
