@@ -21,7 +21,7 @@ const GAP = 12;
 
 export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void}) {
   const t = useTheme();
-  const {contacts, index, reload} = useData();
+  const {contacts, index, reload, ready} = useData();
   const {call} = useDial();
   const contactUI = useContactUI();
   const {get, set} = usePrefs();
@@ -59,7 +59,7 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
   return (
     <ScrollView onScroll={onScroll} scrollEventThrottle={32} contentContainerStyle={{paddingBottom: BAR_SPACE}}>
       {favs.length === 0 ? (
-        <Empty
+        !ready ? null : <Empty
           icon="star"
           title="No Favourites"
           text="Keep the people you call most one tap away."

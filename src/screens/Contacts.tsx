@@ -28,7 +28,7 @@ const letterOf = (name: string) => {
 
 export function ContactsScreen() {
   const t = useTheme();
-  const {contacts, reload} = useData();
+  const {contacts, reload, ready} = useData();
   const {call} = useDial();
   const contactUI = useContactUI();
   const perm = usePermission(P.READ_CONTACTS);
@@ -120,7 +120,7 @@ export function ContactsScreen() {
         scrollEventThrottle={32}
         contentContainerStyle={{paddingBottom: BAR_SPACE, paddingRight: letters.length > 1 ? 12 : 0}}
         ListEmptyComponent={
-          query ? (
+          !ready ? null : query ? (
             <Empty icon="search" title="No Results" text={`No contacts match "${query.trim()}".`} />
           ) : (
             <Empty icon="person" title="No Contacts" text="People you add appear here." action={<Button label="Create Contact" icon="userPlus" onPress={() => contactUI.newContact()} />} />

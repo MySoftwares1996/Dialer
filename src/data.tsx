@@ -10,15 +10,18 @@ interface DataCtx {
   contacts: ContactEntry[];
   index: ContactIndex;
   reload: () => void;
+  /** False until the first load of the call log and contacts has finished (so screens don't flash "No Recents"). */
+  ready: boolean;
 }
 
-const Ctx = createContext<DataCtx>({recents: [], contacts: [], index: new ContactIndex([]), reload: () => {}});
+const Ctx = createContext<DataCtx>({recents: [], contacts: [], index: new ContactIndex([]), reload: () => {}, ready: false});
 export const useData = () => useContext(Ctx);
 
 /** Loads the call log + contacts, and reloads when the app resumes or either changes. */
 export function DataProvider({children}: {children: React.ReactNode}) {
   const [recents, setRecents] = useState<CallEntry[]>([]);
   const [contacts, setContacts] = useState<ContactEntry[]>([]);
+  const [ready, setReady] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
@@ -26,6 +29,7 @@ export function DataProvider({children}: {children: React.ReactNode}) {
     const [r, c] = await Promise.allSettled([Native.recents(), Native.contacts()]);
     if (r.status === 'fulfilled') setRecents(r.value);
     if (c.status === 'fulfilled') setContacts(c.value);
+    setReady(true);
   }, []);
 
   // Debounce bursts of change notifications; after a call ends give the system a moment to log it.
@@ -47,6 +51,6 @@ export function DataProvider({children}: {children: React.ReactNode}) {
   }, [load, reload]);
 
   const index = useMemo(() => new ContactIndex(contacts), [contacts]);
-  const value = useMemo(() => ({recents, contacts, index, reload}), [recents, contacts, index, reload]);
+  const value = useMemo(() => ({recents, contacts, index, reload, ready}), [recents, contacts, index, reload, ready]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
