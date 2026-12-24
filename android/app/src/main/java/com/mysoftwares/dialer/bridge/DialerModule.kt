@@ -263,6 +263,13 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         withContext(Dispatchers.IO) { ContactStore.save(rc, JSONObject(formJson)).toString() }
     }
 
+    /** Links the given contacts into one person (reversible in the system Contacts app). */
+    @ReactMethod fun linkContacts(idsJson: String, promise: Promise) = launch(promise) {
+        val arr = org.json.JSONArray(idsJson)
+        val ids = List(arr.length()) { arr.getDouble(it).toLong() }
+        withContext(Dispatchers.IO) { ContactStore.link(rc, ids) }
+    }
+
     @ReactMethod fun deleteContact(contactId: Double, promise: Promise) = launch(promise) {
         withContext(Dispatchers.IO) { ContactStore.delete(rc, contactId.toLong()) }
     }

@@ -507,6 +507,32 @@ object ContactStore {
         return true
     }
 
+    /**
+     * Joins contacts into one person the way the system Contacts app's "Link" does: nothing is deleted or rewritten,
+     * the address book just treats them as the same person, and they can be unlinked there later.
+     */
+    fun link(ctx: Context, contactIds: List<Long>): Boolean {
+        if (contactIds.size < 2) return false
+        val raws = ArrayList<Long>()
+        ctx.contentResolver.query(
+            ContactsContract.RawContacts.CONTENT_URI, arrayOf(ContactsContract.RawContacts._ID),
+            "${ContactsContract.RawContacts.CONTACT_ID} IN (${contactIds.joinToString(",")}) AND ${ContactsContract.RawContacts.DELETED}=0",
+            null, null,
+        )?.use { while (it.moveToNext()) raws += it.getLong(0) }
+        if (raws.size < 2) return false
+        val first = raws.first()
+        val ops = ArrayList<ContentProviderOperation>()
+        for (other in raws.drop(1)) {
+            ops += ContentProviderOperation.newUpdate(ContactsContract.AggregationExceptions.CONTENT_URI)
+                .withValue(ContactsContract.AggregationExceptions.TYPE, ContactsContract.AggregationExceptions.TYPE_KEEP_TOGETHER)
+                .withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID1, first)
+                .withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID2, other)
+                .build()
+        }
+        ctx.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
+        return true
+    }
+
     fun delete(ctx: Context, contactId: Long): Boolean =
         ctx.contentResolver.delete(ContentUris.withAppendedId(Contacts.CONTENT_URI, contactId), null, null) > 0
 

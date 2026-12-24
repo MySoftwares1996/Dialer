@@ -15,7 +15,10 @@ import com.mysoftwares.dialer.R
 object MissedCallNotifier {
     private const val CHANNEL = "missed_calls"
     const val ACTION_CALL_BACK = "com.mysoftwares.dialer.CALL_BACK"
+    const val ACTION_REMIND = "com.mysoftwares.dialer.REMIND_LATER"
     const val EXTRA_NUMBER = "number"
+    const val EXTRA_NAME = "name"
+    const val REMIND_MINUTES = 15L
 
     fun idFor(number: String) = 1000 + (number.hashCode() and 0x7fff)
 
@@ -45,6 +48,15 @@ object MissedCallNotifier {
                 PendingIntent.getBroadcast(
                     ctx, id,
                     Intent(ctx, CallActionReceiver::class.java).setAction(ACTION_CALL_BACK).putExtra(EXTRA_NUMBER, number),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+            b.addAction(
+                0, ctx.getString(R.string.remind_15),
+                PendingIntent.getBroadcast(
+                    ctx, id + 1,
+                    Intent(ctx, CallActionReceiver::class.java).setAction(ACTION_REMIND).putExtra(EXTRA_NUMBER, number)
+                        .putExtra(EXTRA_NAME, name).putExtra(CallActionReceiver.EXTRA_NOTIFICATION, id),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
             )

@@ -97,6 +97,7 @@ export const Native = {
     if (!r) throw new Error('No answer from the contact store.');
     return r;
   },
+  linkContacts: (ids: number[]) => yes(N.linkContacts(JSON.stringify(ids))),
   deleteContact: (id: number) => yes(N.deleteContact(id)),
   pickPhoto: () => N.pickPhoto() as Promise<string | null>,
   pickRingtone: async (current: string | null) => parse<{uri: string | null; title: string | null}>(await N.pickRingtone(current)),

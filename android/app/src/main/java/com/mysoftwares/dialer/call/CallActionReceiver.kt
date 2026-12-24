@@ -19,6 +19,11 @@ class CallActionReceiver : BroadcastReceiver() {
                 )
             }
             CallNotifier.ACTION_MUTE -> CallManager.setMuted(CallManager.audio.value?.isMuted != true)
+            MissedCallNotifier.ACTION_REMIND -> {
+                val number = intent.getStringExtra(MissedCallNotifier.EXTRA_NUMBER).orEmpty()
+                NotificationManagerCompat.from(context).cancel(intent.getIntExtra(EXTRA_NOTIFICATION, MissedCallNotifier.idFor(number)))
+                ReminderWorker.schedule(context, number, intent.getStringExtra(MissedCallNotifier.EXTRA_NAME), MissedCallNotifier.REMIND_MINUTES)
+            }
             MissedCallNotifier.ACTION_CALL_BACK -> {
                 val number = intent.getStringExtra(MissedCallNotifier.EXTRA_NUMBER).orEmpty()
                 NotificationManagerCompat.from(context).cancel(intent.getIntExtra(EXTRA_NOTIFICATION, MissedCallNotifier.idFor(number)))

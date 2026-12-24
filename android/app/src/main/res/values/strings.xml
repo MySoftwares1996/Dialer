@@ -17,6 +17,12 @@
     <string name="missed_calls_channel">Missed calls</string>
     <string name="call_back">Call back</string>
     <string name="message">Message</string>
+    <string name="remind_15">In 15 min</string>
+    <string name="digest_channel">Missed call summary</string>
+    <plurals name="digest_title">
+        <item quantity="one">%d missed call to return</item>
+        <item quantity="other">%d missed calls to return</item>
+    </plurals>
     <string name="private_number">Private number</string>
     <string name="sim_label">SIM %1$d · %2$s</string>
     <string name="sms_failed">Couldn\'t send the message.</string>

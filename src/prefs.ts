@@ -20,6 +20,13 @@ export const PREF_DEFAULTS = {
   big_buttons: false,
   call_style: 0, // incoming call screen: 0 slide to answer, 1 Accept / Decline buttons
   speak_caller: false,
+  focus_now: false,
+  focus_sched: false,
+  focus_from: 22 * 60, // minutes after midnight
+  focus_to: 7 * 60,
+  focus_allow: 0, // who rings in Focus: 0 favourites only, 1 all contacts
+  focus_repeat: true,
+  missed_digest: true,
   asked_mic: false, // the voice bars asked for the microphone once
   retention_days: 0,
   onboarded: false,

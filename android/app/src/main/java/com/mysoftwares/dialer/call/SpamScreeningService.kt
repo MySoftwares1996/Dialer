@@ -25,10 +25,10 @@ class SpamScreeningService : CallScreeningService() {
                 val verdict = if (saved) "saved contact" else SpamFilter.classify(this, number).name
                 com.mysoftwares.dialer.diag.AppLog.log("screen", "incoming call: $verdict")
                 when {
-                    saved -> Unit
-                    AppPrefs.blockSpam(this) && SpamFilter.classify(this, number) != SpamFilter.Kind.NONE ->
+                    !saved && AppPrefs.blockSpam(this) && SpamFilter.classify(this, number) != SpamFilter.Kind.NONE ->
                         answer.setDisallowCall(true).setRejectCall(true).setSkipNotification(true)
-                    AppPrefs.silenceUnknown(this) -> answer.setSilenceCall(true)
+                    !saved && AppPrefs.silenceUnknown(this) -> answer.setSilenceCall(true)
+                    focusSilences(number, saved) -> answer.setSilenceCall(true)
                 }
             }
         } catch (_: Exception) {
@@ -36,6 +36,34 @@ class SpamScreeningService : CallScreeningService() {
         }
         respondToCall(details, answer.build())
     }
+
+    /** Focus mode: true when this call should ring silently. Remembers silenced callers so a quick second call rings. */
+    private fun focusSilences(number: String?, saved: Boolean): Boolean {
+        val cal = java.util.Calendar.getInstance()
+        val minutes = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        if (!FocusMode.active(AppPrefs.focusNow(this), AppPrefs.focusScheduled(this), AppPrefs.focusFrom(this), AppPrefs.focusTo(this), minutes)) return false
+        val key = FocusMode.keyOf(number)
+        val store = getSharedPreferences("focus_calls", MODE_PRIVATE)
+        val last = key?.let { store.getLong(it, 0L).takeIf { t -> t > 0 } }
+        val now = System.currentTimeMillis()
+        val verdict = FocusMode.verdict(
+            active = true,
+            favourite = number != null && isFavourite(number),
+            saved = saved,
+            allowAllSaved = AppPrefs.focusAllowAllSaved(this),
+            repeatRings = AppPrefs.focusRepeatRings(this),
+            lastSilencedAt = last,
+            now = now,
+        )
+        com.mysoftwares.dialer.diag.AppLog.log("screen", "focus mode: ${verdict.name}")
+        if (verdict == FocusMode.Verdict.SILENCE && key != null) store.edit().putLong(key, now).apply()
+        return verdict == FocusMode.Verdict.SILENCE
+    }
+
+    private fun isFavourite(number: String): Boolean = runCatching {
+        contentResolver.query(Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)), arrayOf(PhoneLookup.STARRED), null, null, null)
+            ?.use { it.moveToFirst() && it.getInt(0) == 1 }
+    }.getOrNull() == true
 
     private fun isSaved(number: String): Boolean = runCatching {
         contentResolver.query(Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)), arrayOf(PhoneLookup._ID), null, null, null)

@@ -74,4 +74,15 @@ object AppPrefs {
     /** Days to keep recordings; 0 = forever. */
     fun recordingRetentionDays(ctx: Context) = p(ctx).getInt("retention_days", 0)
     fun setRecordingRetentionDays(ctx: Context, v: Int) = p(ctx).edit().putInt("retention_days", v).apply()
+
+    /** Focus mode: only favourites (or all contacts) ring; see [com.mysoftwares.dialer.call.FocusMode]. */
+    fun focusNow(ctx: Context) = p(ctx).getBoolean("focus_now", false)
+    fun focusScheduled(ctx: Context) = p(ctx).getBoolean("focus_sched", false)
+    fun focusFrom(ctx: Context) = p(ctx).getInt("focus_from", 22 * 60)
+    fun focusTo(ctx: Context) = p(ctx).getInt("focus_to", 7 * 60)
+    fun focusAllowAllSaved(ctx: Context) = p(ctx).getInt("focus_allow", 0) == 1
+    fun focusRepeatRings(ctx: Context) = p(ctx).getBoolean("focus_repeat", true)
+
+    /** A morning notification listing missed calls you have not returned. */
+    fun missedDigest(ctx: Context) = p(ctx).getBoolean("missed_digest", true)
 }

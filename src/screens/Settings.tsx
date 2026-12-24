@@ -4,6 +4,7 @@ import Svg, {Circle} from 'react-native-svg';
 import {Button, Cell, Confirm, Glass, Group, Segmented, Switch} from '../components/ui';
 import {AppIcon} from '../components/AppIcon';
 import {Icon} from '../components/Icon';
+import {Tap} from '../components/Tap';
 import {BAR_SPACE} from '../components/GlassBar';
 import {Native, Sim, VersionInfo, quiet} from '../native';
 import {loadPrefs, setPref, usePrefs} from '../prefs';
@@ -17,13 +18,16 @@ import {formatBytes} from '../logic/format';
 import {useData} from '../data';
 import {RecordingsCard} from './RecordingsCard';
 import {BlockedScreen} from './Blocked';
+import {CleanerScreen} from './Cleaner';
+import {focusSummary, stepTime, timeLabel} from '../logic/focus';
 
-export type SettingsPage = 'calls' | 'voice' | 'recordings' | 'blocked' | 'updates' | 'display' | 'about';
+export type SettingsPage = 'calls' | 'voice' | 'recordings' | 'blocked' | 'cleaner' | 'updates' | 'display' | 'about';
 export const PAGE_TITLES: Record<SettingsPage, string> = {
   calls: 'Calls',
   voice: 'Voice Clarity',
   recordings: 'Recordings',
   blocked: 'Blocked Numbers',
+  cleaner: 'Clean Up Contacts',
   updates: 'Software Update',
   display: 'Display & Sounds',
   about: 'About',
@@ -63,6 +67,8 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
       return <RecordingsPage />;
     case 'blocked':
       return <BlockedScreen />;
+    case 'cleaner':
+      return <CleanerScreen />;
     case 'updates':
       return <UpdatesPage ver={ver} />;
     case 'display':
@@ -93,6 +99,7 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
         <Cell icon="speaker" color={t.teal} title="Voice Clarity" chevron onPress={() => onPage('voice')} />
         <Cell icon="record" color={t.red} title="Recordings" value={counts.rec > 0 ? String(counts.rec) : undefined} chevron onPress={() => onPage('recordings')} />
         <Cell icon="block" color={t.indigo} title="Blocked Numbers" value={counts.blocked > 0 ? String(counts.blocked) : undefined} chevron onPress={() => onPage('blocked')} />
+        <Cell icon="people" color={t.teal} title="Clean Up Contacts" chevron onPress={() => onPage('cleaner')} />
       </Group>
       <Group>
         <Cell icon="sun" color={t.orange} title="Display & Sounds" chevron onPress={() => onPage('display')} />
@@ -131,6 +138,53 @@ function VoicePage() {
   );
 }
 
+/** A "−  time  +" row: 30-minute steps, wraps around midnight. */
+function TimeRow({title, minutes, onChange}: {title: string; minutes: number; onChange: (m: number) => void}) {
+  const t = useTheme();
+  const step = (label: string, by: number) => (
+    <Tap onPress={() => onChange(stepTime(minutes, by))} accessibilityRole="button" accessibilityLabel={`${title} ${by > 0 ? 'later' : 'earlier'}`} hitSlop={6} scaleTo={0.9}
+      style={{width: 36, height: 36, borderRadius: 18, backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center'}}>
+      <Text style={{color: t.primary, fontSize: 20, fontWeight: '600', marginTop: -1}}>{label}</Text>
+    </Tap>
+  );
+  return (
+    <Cell
+      title={title}
+      right={
+        <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+          {step('−', -30)}
+          <Text style={{color: t.text, fontSize: 16, fontWeight: '600', minWidth: 74, textAlign: 'center', fontVariant: ['tabular-nums']}}>{timeLabel(minutes)}</Text>
+          {step('+', 30)}
+        </View>
+      }
+    />
+  );
+}
+
+/** Focus mode: only favourites ring; everyone else rings silently and shows up as a missed call. */
+function FocusGroup() {
+  const {get, set} = usePrefs();
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const settings = {now: get('focus_now'), scheduled: get('focus_sched'), from: get('focus_from'), to: get('focus_to')};
+  return (
+    <>
+      <Group header="Focus" footer={`${focusSummary(settings, nowMin)} Others ring silently and still appear in Recents.`}>
+        <Toggle label="Focus Now" hint="Only favourites ring" value={get('focus_now')} onChange={v => set('focus_now', v)} />
+        <Toggle label="Daily Schedule" value={get('focus_sched')} onChange={v => set('focus_sched', v)} />
+        {get('focus_sched') ? <TimeRow title="From" minutes={get('focus_from')} onChange={m => set('focus_from', m)} /> : null}
+        {get('focus_sched') ? <TimeRow title="Until" minutes={get('focus_to')} onChange={m => set('focus_to', m)} /> : null}
+        <Toggle label="Let Urgent Callers Through" hint="A second call within 3 minutes rings" value={get('focus_repeat')} onChange={v => set('focus_repeat', v)} />
+      </Group>
+      <Group header="Who can ring during Focus">
+        <View style={{padding: 12}}>
+          <Segmented options={['Favourites only', 'All contacts']} selected={get('focus_allow') as number} onSelect={i => set('focus_allow', i)} />
+        </View>
+      </Group>
+    </>
+  );
+}
+
 function CallsPage() {
   const t = useTheme();
   const {get, set} = usePrefs();
@@ -154,6 +208,7 @@ function CallsPage() {
         <Toggle label="Community Spam List" hint="Downloads a list of reported numbers about once a day. Your numbers are never sent anywhere." value={get('community_spam')} onChange={v => set('community_spam', v)} />
         <Toggle label="Silence Unknown Callers" hint="Numbers that are not in your contacts ring silently." value={get('silence_unknown')} onChange={v => set('silence_unknown', v)} />
       </Group>
+      <FocusGroup />
       <Group header="Incoming call screen" footer="Slide to answer needs a deliberate swipe, so a pocket touch can't answer. Buttons answer or decline with one tap.">
         <View style={{padding: 12}}>
           <Segmented options={['Slide to answer', 'Buttons']} selected={get('call_style') as number} onSelect={i => set('call_style', i)} />
@@ -164,6 +219,9 @@ function CallsPage() {
         <Toggle label="Flip to Silence" hint="Turn the phone face-down to silence a ringing call." value={get('flip_silence')} onChange={v => set('flip_silence', v)} />
         <Toggle label="Announce Callers" hint="Reads the caller's name aloud." value={get('speak_caller')} onChange={v => set('speak_caller', v)} />
         <Cell title="Ringtone & Vibration" chevron onPress={() => Native.openSoundSettings()} />
+      </Group>
+      <Group header="Missed calls" footer="Missed-call notifications get an In 15 min button. The summary arrives about 9 am and lists people you haven't called back.">
+        <Toggle label="Morning Summary" hint="Who you missed and haven't called back" value={get('missed_digest')} onChange={v => set('missed_digest', v)} />
       </Group>
       <Group header="During calls">
         <Toggle label="Keep Screen On" value={get('keep_screen')} onChange={v => set('keep_screen', v)} />

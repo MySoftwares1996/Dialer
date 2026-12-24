@@ -40,6 +40,7 @@ class MainApplication : Application(), ReactApplication {
     com.mysoftwares.dialer.diag.AppLog.init(this)
     com.mysoftwares.dialer.diag.AppLog.log("app", "started ${BuildConfig.VERSION_NAME}")
     com.mysoftwares.dialer.update.UpdateScheduler.schedule(this)
+    com.mysoftwares.dialer.call.DigestWorker.schedule(this)
     Thread { com.mysoftwares.dialer.recording.RecordingRetention.purge(this) }.start()
     if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) {
       // If you opted-in for the New Architecture, we load the native entry point for this app.
