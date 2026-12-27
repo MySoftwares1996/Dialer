@@ -12,6 +12,7 @@ const FULL_H = 66;
 const MINI_H = 52;
 const SIDE = 14;
 const BOTTOM = 14;
+const PAD = 6; // space between the bar's edge and the pills
 
 /** What each tab screen gets from the bar: a scroll listener, and a counter that asks it to open its search. */
 interface BarCtx {
@@ -144,47 +145,59 @@ export function useGlassBar(tabs: BarTab[], current: number, onSelect: (id: numb
   return {bar, scope};
 }
 
-/** The full bar: every tab with its name, and a glass bubble that slides to the selected one. */
+/**
+ * The full bar in the "expanding pill" style: every tab is an icon, and the selected one grows into a pill that also
+ * shows its name. Switching tabs animates the old pill shrinking while the new one grows.
+ */
 const FullBar = memo(function FullBar({t, tabs, current, onSelect}: {t: Palette; tabs: BarTab[]; current: number; onSelect: (id: number) => void}) {
   const [w, setW] = useState(0);
-  const index = Math.max(0, tabs.findIndex(x => x.id === current));
-  const x = useRef(new Animated.Value(index)).current;
+  // One 0..1 progress value per tab: 1 = open pill, 0 = icon only. These drive widths, so they run on the JS driver.
+  const progress = useRef(tabs.map(x => new Animated.Value(x.id === current ? 1 : 0))).current;
   useEffect(() => {
-    Animated.timing(x, {toValue: index, duration: 260, easing: Easing.out(Easing.back(1.1)), useNativeDriver: true}).start();
-  }, [index, x]);
-  const cell = w / tabs.length;
+    tabs.forEach((tab, i) => {
+      Animated.timing(progress[i], {toValue: tab.id === current ? 1 : 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: false}).start();
+    });
+  }, [current, tabs, progress]);
+
+  const inner = Math.max(0, w - 2 * PAD);
+  const openW = Math.min(158, inner * 0.4);
+  const closedW = tabs.length > 1 ? (inner - openW) / (tabs.length - 1) : inner;
+  const labelMax = Math.max(0, openW - 2 * 14 - 24 - 6);
   return (
     <Glass
       blur
       radius={FULL_H / 2}
-      onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width - 12)} // minus 2×6 padding
-      style={{height: FULL_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6}}>
-      {w > 0 ? (
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            position: 'absolute', left: 6, top: 5, bottom: 5, width: cell, borderRadius: (FULL_H - 10) / 2,
-            backgroundColor: t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(10,124,255,0.10)',
-            borderWidth: 1, borderColor: t.dark ? 'rgba(255,255,255,0.10)' : 'rgba(10,124,255,0.18)',
-            transform: [{translateX: x.interpolate({inputRange: [0, Math.max(1, tabs.length - 1)], outputRange: [0, cell * Math.max(1, tabs.length - 1)]})}],
-          }}
-        />
-      ) : null}
-      {tabs.map(tab => {
-        const on = tab.id === current;
-        return (
-          <Pressable
-            key={tab.id}
-            accessibilityRole="tab"
-            accessibilityLabel={tab.label}
-            accessibilityState={{selected: on}}
-            onPress={() => onSelect(tab.id)}
-            style={{flex: 1, height: FULL_H - 10, alignItems: 'center', justifyContent: 'center'}}>
-            <Icon name={on ? tab.activeIcon ?? tab.icon : tab.icon} size={24} color={on ? t.primary : t.text} />
-            <Text style={{fontSize: 11.5, marginTop: 3, color: on ? t.primary : t.text, opacity: on ? 1 : 0.75, fontWeight: on ? '700' : '500'}}>{tab.label}</Text>
-          </Pressable>
-        );
-      })}
+      onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}
+      style={{height: FULL_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: PAD}}>
+      {w > 0
+        ? tabs.map((tab, i) => {
+            const on = tab.id === current;
+            const p = progress[i];
+            return (
+              <Animated.View
+                key={tab.id}
+                style={{
+                  width: p.interpolate({inputRange: [0, 1], outputRange: [closedW, openW]}),
+                  height: FULL_H - 2 * PAD,
+                  borderRadius: (FULL_H - 2 * PAD) / 2,
+                  overflow: 'hidden',
+                  backgroundColor: p.interpolate({inputRange: [0, 1], outputRange: [t.dark ? 'rgba(255,255,255,0)' : 'rgba(10,124,255,0)', t.dark ? 'rgba(255,255,255,0.14)' : 'rgba(10,124,255,0.12)']}),
+                }}>
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityLabel={tab.label}
+                  accessibilityState={{selected: on}}
+                  onPress={() => onSelect(tab.id)}
+                  style={{flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center'}}>
+                  <Icon name={on ? tab.activeIcon ?? tab.icon : tab.icon} size={24} color={on ? t.primary : t.text} />
+                  <Animated.View style={{width: p.interpolate({inputRange: [0, 1], outputRange: [0, labelMax + 6]}), paddingLeft: 6, opacity: p, overflow: 'hidden'}}>
+                    <Text numberOfLines={1} style={{fontSize: 14.5, color: t.primary, fontWeight: '700'}}>{tab.label}</Text>
+                  </Animated.View>
+                </Pressable>
+              </Animated.View>
+            );
+          })
+        : null}
     </Glass>
   );
 });
