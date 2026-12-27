@@ -123,7 +123,8 @@ adb emu gsm cancel 5557654321
 sleep 4
 # With "Display over other apps" allowed: the incoming pop-up over another app, then the call pill after answering.
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
-adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+# (Android's own Settings app hides other apps' overlays, so use the home screen as the "other app".)
+adb shell input keyevent KEYCODE_HOME
 sleep 4
 adb emu gsm call 5557654321
 sleep 6
