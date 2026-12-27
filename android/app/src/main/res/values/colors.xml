@@ -1,4 +1,4 @@
 <resources>
     <!-- What the window shows before the app draws its first frame: the app's own background, so nothing flashes. -->
-    <color name="window_bg">#FFFFFF</color>
+    <color name="window_bg">#F1F4FD</color>
 </resources>

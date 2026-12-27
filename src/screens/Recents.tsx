@@ -1,4 +1,5 @@
 import React, {memo, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
+import {motionMs} from '../motion';
 import {FlatList, LayoutAnimation, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {Avatar, Chip, Confirm, ContextMenu, Empty, Glass, IconBtn, Row, SearchField, SheetAction} from '../components/ui';
 import {CallTypeIcon} from '../components/CallTypeIcon';
@@ -39,7 +40,9 @@ function resolve(c: CallEntry, index: ContactIndex): Who {
 
 const HEADERS = {today: 'Today', yesterday: 'Yesterday', earlier: 'Earlier'};
 const FILTERS = ['All', 'Missed', 'Unknown', 'Recorded'] as const;
-const smooth = () => LayoutAnimation.configureNext(LayoutAnimation.create(180, 'easeInEaseOut', 'opacity'));
+const smooth = () => {
+  if (motionMs(1) > 0) LayoutAnimation.configureNext(LayoutAnimation.create(180, 'easeInEaseOut', 'opacity'));
+};
 
 type Item = {kind: 'header'; bucket: keyof typeof HEADERS} | {kind: 'group'; group: CallGroup; first: boolean; last: boolean};
 

@@ -4,6 +4,7 @@ import {Palette, useTheme} from '../theme';
 import {Icon, IconName} from './Icon';
 import {Tap} from './Tap';
 import {Glass} from './glass';
+import {motionMs} from '../motion';
 
 /** Bottom padding for scrolling screens so their last row can scroll clear of the floating bar. */
 export const BAR_SPACE = 132; // the floating bar plus room, so the last row can scroll clear of it
@@ -50,6 +51,10 @@ export function useGlassBar(tabs: BarTab[], current: number, onSelect: (id: numb
       if (collapsedRef.current === c) return;
       collapsedRef.current = c;
       setCollapsed(c);
+      if (motionMs(1) === 0) {
+        anim.setValue(c ? 1 : 0);
+        return;
+      }
       Animated.spring(anim, {toValue: c ? 1 : 0, useNativeDriver: true, speed: 18, bounciness: c ? 0 : 5}).start();
     },
     [anim],
@@ -155,7 +160,7 @@ const FullBar = memo(function FullBar({t, tabs, current, onSelect}: {t: Palette;
   const progress = useRef(tabs.map(x => new Animated.Value(x.id === current ? 1 : 0))).current;
   useEffect(() => {
     tabs.forEach((tab, i) => {
-      Animated.timing(progress[i], {toValue: tab.id === current ? 1 : 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: false}).start();
+      Animated.timing(progress[i], {toValue: tab.id === current ? 1 : 0, duration: motionMs(260), easing: Easing.out(Easing.cubic), useNativeDriver: false}).start();
     });
   }, [current, tabs, progress]);
 
@@ -181,7 +186,7 @@ const FullBar = memo(function FullBar({t, tabs, current, onSelect}: {t: Palette;
                   height: FULL_H - 2 * PAD,
                   borderRadius: (FULL_H - 2 * PAD) / 2,
                   overflow: 'hidden',
-                  backgroundColor: p.interpolate({inputRange: [0, 1], outputRange: [t.dark ? 'rgba(255,255,255,0)' : 'rgba(10,124,255,0)', t.dark ? 'rgba(255,255,255,0.14)' : 'rgba(10,124,255,0.12)']}),
+                  backgroundColor: p.interpolate({inputRange: [0, 1], outputRange: [t.dark ? 'rgba(255,255,255,0)' : 'rgba(7,98,212,0)', t.dark ? 'rgba(255,255,255,0.16)' : 'rgba(7,98,212,0.14)']}),
                 }}>
                 <Pressable
                   accessibilityRole="tab"
