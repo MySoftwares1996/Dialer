@@ -44,14 +44,16 @@ shot() {
 shot start
 W=540
 Y=866
+# The bar is an expanding pill: the open tab is 158 px wide, the others 114 px, so the centres move as it changes.
 for i in 0 1 2 3; do
-  adb shell input tap $(( W * (2 * i + 1) / 8 )) $Y
+  case $i in 0) X=77;; 1) X=235;; 2) X=349;; 3) X=463;; esac
+  adb shell input tap $X $Y
   sleep 4
   shot "tab$i"
 done
 
 # Contact page: the first contact in the list.
-adb shell input tap $(( W * 5 / 8 )) $Y
+adb shell input tap 330 $Y
 sleep 3
 adb shell input tap 270 265
 sleep 4
@@ -63,7 +65,7 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 4
-adb shell input tap $(( W * 5 / 8 )) $Y
+adb shell input tap 330 $Y
 sleep 3
 # Settings: the gear at the top right, then scroll down the page.
 adb shell input tap 497 68
