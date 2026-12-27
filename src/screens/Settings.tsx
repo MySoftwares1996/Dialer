@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {ScrollView, Text, View} from 'react-native';
+import {AppState, ScrollView, Text, TextInput, View} from 'react-native';
 import Svg, {Circle} from 'react-native-svg';
 import {ActionSheet, Button, Cell, Confirm, Glass, Group, Segmented, Switch} from '../components/ui';
 import {AppIcon} from '../components/AppIcon';
@@ -19,14 +19,16 @@ import {useData} from '../data';
 import {RecordingsCard} from './RecordingsCard';
 import {BlockedScreen} from './Blocked';
 import {CleanerScreen} from './Cleaner';
+import {DEFAULT_REPLIES, MAX_REPLIES, parseReplies, serializeReplies} from '../logic/replies';
 import {focusSummary, manualOn, nextOccurrence, stepTime, timeLabel} from '../logic/focus';
 
-export type SettingsPage = 'calls' | 'voice' | 'recordings' | 'blocked' | 'cleaner' | 'updates' | 'display' | 'about';
+export type SettingsPage = 'calls' | 'voice' | 'recordings' | 'blocked' | 'replies' | 'cleaner' | 'updates' | 'display' | 'about';
 export const PAGE_TITLES: Record<SettingsPage, string> = {
   calls: 'Calls',
   voice: 'Voice Clarity',
   recordings: 'Recordings',
   blocked: 'Blocked Numbers',
+  replies: 'Quick Replies',
   cleaner: 'Clean Up Contacts',
   updates: 'Software Update',
   display: 'Display & Sounds',
@@ -60,13 +62,15 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
 
   switch (page) {
     case 'calls':
-      return <CallsPage />;
+      return <CallsPage onPage={onPage} />;
     case 'voice':
       return <VoicePage />;
     case 'recordings':
       return <RecordingsPage />;
     case 'blocked':
       return <BlockedScreen />;
+    case 'replies':
+      return <RepliesPage />;
     case 'cleaner':
       return <CleanerScreen />;
     case 'updates':
@@ -213,7 +217,7 @@ function FocusGroup() {
   );
 }
 
-function CallsPage() {
+function CallsPage({onPage}: {onPage: (p: SettingsPage) => void}) {
   const t = useTheme();
   const {get, set} = usePrefs();
   const [sims, setSims] = useState<Sim[]>([]);
@@ -245,8 +249,21 @@ function CallsPage() {
       <Group header="When ringing">
         <Toggle label="Flash LED" value={get('flash_ring')} onChange={v => set('flash_ring', v)} />
         <Toggle label="Flip to Silence" hint="Turn the phone face-down to silence a ringing call." value={get('flip_silence')} onChange={v => set('flip_silence', v)} />
-        <Toggle label="Announce Callers" hint="Reads the caller's name aloud." value={get('speak_caller')} onChange={v => set('speak_caller', v)} />
         <Cell title="Ringtone & Vibration" chevron onPress={() => Native.openSoundSettings()} />
+      </Group>
+      <Group header="Announce caller" footer="Says who is calling out loud. Numbers that aren't saved are read digit by digit.">
+        <View style={{padding: 12}}>
+          <Segmented options={['Off', 'With headphones', 'Always']} selected={get('announce_mode')} onSelect={i => set('announce_mode', i)} />
+        </View>
+      </Group>
+      <Group header="Auto-answer" footer="Answers by itself after the delay, but only while headphones, a headset or Bluetooth are connected.">
+        <View style={{padding: 12}}>
+          <Segmented options={['Off', '3 s', '5 s', '10 s']} selected={Math.max(0, AUTO_ANSWER.indexOf(get('auto_answer')))} onSelect={i => set('auto_answer', AUTO_ANSWER[i])} />
+        </View>
+      </Group>
+      <OverlayGroup />
+      <Group header="Declining with a message">
+        <Cell title="Quick Replies" subtitle="Edit the messages you can send when you decline" chevron onPress={() => onPage('replies')} />
       </Group>
       <Group header="Missed calls" footer="Missed-call notifications get an In 15 min button. The summary arrives about 9 am and lists people you haven't called back.">
         <Toggle label="Morning Summary" hint="Who you missed and haven't called back" value={get('missed_digest')} onChange={v => set('missed_digest', v)} />
@@ -254,6 +271,69 @@ function CallsPage() {
       </Group>
       <Group header="During calls">
         <Toggle label="Keep Screen On" value={get('keep_screen')} onChange={v => set('keep_screen', v)} />
+      </Group>
+    </ScrollView>
+  );
+}
+
+const AUTO_ANSWER = [0, 3, 5, 10];
+
+/** The call pill and the incoming pop-up, which are drawn over other apps and so need that permission. */
+function OverlayGroup() {
+  const {get, set} = usePrefs();
+  const [allowed, setAllowed] = useState(true);
+  const check = useCallback(() => Native.overlayAllowed().then(setAllowed).catch(() => setAllowed(false)), []);
+  useEffect(() => {
+    check();
+    const sub = AppState.addEventListener('change', s => s === 'active' && check());
+    return () => sub.remove();
+  }, [check]);
+  const turn = (key: 'call_pill' | 'incoming_popup', v: boolean) => {
+    set(key, v);
+    if (v && !allowed) {
+      toast("Allow 'Display over other apps' for Dialer, then come back.");
+      Native.requestOverlay().catch(quiet);
+    }
+  };
+  return (
+    <Group
+      header="Over other apps"
+      footer={allowed ? 'The pill stays at the top while you use another app: tap to return, hold to expand, drag to move. The pop-up replaces the full-screen takeover when you are using the phone.' : 'Both need Android\'s "Display over other apps" permission. Without it, calls use the full call screen and the notification.'}>
+      <Toggle label="Call Pill" hint="Name and timer over other apps during a call" value={get('call_pill')} onChange={v => turn('call_pill', v)} />
+      <Toggle label="Incoming Call Pop-up" hint="A small card with Answer, Decline and replies" value={get('incoming_popup')} onChange={v => turn('incoming_popup', v)} />
+      {!allowed ? <Cell title="Allow Display Over Other Apps" chevron onPress={() => Native.requestOverlay().catch(quiet)} /> : null}
+    </Group>
+  );
+}
+
+/** Edit the messages offered when declining a call. */
+function RepliesPage() {
+  const t = useTheme();
+  const {get, set} = usePrefs();
+  const stored = parseReplies(get('quick_replies'));
+  const [rows, setRows] = useState<string[]>(() => [...stored, ...Array(Math.max(0, MAX_REPLIES - stored.length)).fill('')]);
+  const save = (next: string[]) => {
+    setRows(next);
+    set('quick_replies', serializeReplies(next));
+  };
+  return (
+    <ScrollView contentContainerStyle={scroll} keyboardShouldPersistTaps="handled">
+      <Group header="Messages" footer={`Up to ${MAX_REPLIES}. Empty rows are ignored. They appear when you decline a call and in the incoming pop-up.`}>
+        {rows.map((r, i) => (
+          <View key={i} style={{paddingHorizontal: 16}}>
+            <TextInput
+              value={r}
+              onChangeText={v => save(rows.map((x, j) => (j === i ? v : x)))}
+              placeholder="Add a reply"
+              placeholderTextColor={t.faint}
+              maxLength={160}
+              style={{color: t.text, fontSize: 16, paddingVertical: 13}}
+            />
+          </View>
+        ))}
+      </Group>
+      <Group>
+        <Cell title="Reset to Standard Messages" center titleColor={t.primary} onPress={() => save([...DEFAULT_REPLIES, ...Array(MAX_REPLIES - DEFAULT_REPLIES.length).fill('')])} />
       </Group>
     </ScrollView>
   );

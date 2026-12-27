@@ -26,6 +26,8 @@ object CallNotifier {
     fun update(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val ui = CallManager.ui.value
+        CallOverlay.update(ctx)
+        CallAnnouncer.update(ctx, ui)
         if (ui == null) { nm.cancel(ID); return }
 
         // Telecom plays the ringtone itself, so the incoming channel must be silent.
@@ -46,8 +48,8 @@ object CallNotifier {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val ringing = ui.state == Call.STATE_RINGING
-        val loud = ringing && !screenShowing
-        val b = NotificationCompat.Builder(ctx, if (loud) CH_INCOMING else CH_ONGOING)
+        val loud = ringing && !screenShowing && !CallOverlay.incomingShown
+        fun builder() = NotificationCompat.Builder(ctx, if (loud) CH_INCOMING else CH_ONGOING)
             .setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle(title)
             .setContentText(ctx.getString(if (ringing) R.string.incoming_call else R.string.ongoing_call))
@@ -55,29 +57,47 @@ object CallNotifier {
             .setOngoing(true)
             .setContentIntent(open)
             .setPriority(if (loud) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
-        if (ringing) {
-            if (loud) b.setFullScreenIntent(open, true)
-            b.addAction(0, ctx.getString(R.string.decline), action(ctx, ACTION_HANGUP, 1))
-            b.addAction(
-                0, ctx.getString(R.string.answer),
-                PendingIntent.getActivity(
-                    ctx, 2,
-                    Intent(ctx, InCallActivity::class.java)
-                        .putExtra(InCallActivity.EXTRA_ANSWER, true)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                ),
+        val hangup = action(ctx, ACTION_HANGUP, 1)
+        val answerIntent = PendingIntent.getActivity(
+            ctx, 2,
+            Intent(ctx, InCallActivity::class.java)
+                .putExtra(InCallActivity.EXTRA_ANSWER, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        fun fill(b: NotificationCompat.Builder, styled: Boolean): NotificationCompat.Builder {
+          if (styled) {
+            // Android's own call notification: the green call chip in the status bar and proper Answer / Decline / Hang up buttons.
+            val person = androidx.core.app.Person.Builder().setName(title).setImportant(true).build()
+            b.setStyle(
+                if (ringing) NotificationCompat.CallStyle.forIncomingCall(person, hangup, answerIntent)
+                else NotificationCompat.CallStyle.forOngoingCall(person, hangup),
             )
-        } else {
+          }
+          if (ringing) {
+            if (loud) b.setFullScreenIntent(open, true)
+            if (!styled) {
+                b.addAction(0, ctx.getString(R.string.decline), hangup)
+                b.addAction(0, ctx.getString(R.string.answer), answerIntent)
+            }
+          } else {
             // Live timer once connected.
             if (ui.state == Call.STATE_ACTIVE && ui.connectTimeMs > 0) {
                 b.setUsesChronometer(true).setWhen(ui.connectTimeMs).setShowWhen(true)
             }
-            b.addAction(0, ctx.getString(R.string.hang_up), action(ctx, ACTION_HANGUP, 1))
+            if (!styled) b.addAction(0, ctx.getString(R.string.hang_up), hangup)
             b.addAction(0, ctx.getString(R.string.speaker), action(ctx, ACTION_SPEAKER, 3))
             b.addAction(0, ctx.getString(R.string.mute), action(ctx, ACTION_MUTE, 4))
+          }
+          return b
         }
-        runCatching { nm.notify(ID, b.build()) } // POST_NOTIFICATIONS may be denied
+        // The call-style notification needs Android to accept it (a call in progress, or a full-screen intent); if it
+        // refuses, post the plain one so the call is never left without a notification.
+        val styled = runCatching { nm.notify(ID, fill(builder(), true).build()) }
+        if (styled.isFailure) {
+            com.mysoftwares.dialer.diag.AppLog.log("call", "call-style notification refused, using the plain one: ${styled.exceptionOrNull()?.message}")
+            runCatching { nm.notify(ID, fill(builder(), false).build()) } // POST_NOTIFICATIONS may be denied
+        }
     }
 
     private fun action(ctx: Context, action: String, req: Int) = PendingIntent.getBroadcast(

@@ -21,7 +21,8 @@ class CallService : InCallService() {
         // Every call opens the call screen at once: over the lock screen, and over whatever app is in use.
         // (Android shows only a small banner for a ringing call when the phone is unlocked and in use, so the
         // notification's full-screen intent alone is not enough.) It stays as the fallback if this is refused.
-        if (call.state == Call.STATE_DIALING || call.state == Call.STATE_CONNECTING || call.state == Call.STATE_RINGING) {
+        val popup = call.state == Call.STATE_RINGING && CallOverlay.incomingShown // the compact pop-up is on screen instead
+        if (!popup && (call.state == Call.STATE_DIALING || call.state == Call.STATE_CONNECTING || call.state == Call.STATE_RINGING)) {
             runCatching {
                 startActivity(
                     Intent(this, InCallActivity::class.java)

@@ -16,7 +16,12 @@ export const PREF_DEFAULTS = {
   silence_unknown: false,
   big_buttons: false,
   call_style: 0, // incoming call screen: 0 slide to answer, 1 Accept / Decline buttons
-  speak_caller: false,
+  speak_caller: false, // old on/off switch, now announce_mode (kept so old settings carry over)
+  announce_mode: 0, // say who is calling: 0 off, 1 with headphones or Bluetooth, 2 always
+  auto_answer: 0, // seconds before a call is answered by itself (0 off); only with headphones or Bluetooth
+  call_pill: true, // floating call pill over other apps
+  incoming_popup: true, // compact incoming-call pop-up over other apps
+  quick_replies: '', // one reply per line; empty = the built-in ones
   focus_now: false,
   focus_sched: false,
   focus_from: 22 * 60, // minutes after midnight

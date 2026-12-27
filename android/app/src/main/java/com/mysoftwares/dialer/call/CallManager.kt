@@ -141,6 +141,7 @@ object CallManager {
 
     fun updateAudio(state: CallAudioState?) {
         _audio.value = state
+        service?.let { CallOverlay.update(it) }
         if (state != null && !routeSettled) {
             routeSettled = true
             // Bluetooth carries calls in low-quality mono: if the user prefers the phone, switch once per call.

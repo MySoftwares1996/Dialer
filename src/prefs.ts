@@ -22,6 +22,11 @@ export async function loadPrefs(): Promise<void> {
   } catch {
     raw = {};
   }
+  // The old Announce Callers switch became a three-way setting: carry an "on" over once.
+  if (raw.announce_mode === undefined && raw.speak_caller === true) {
+    raw.announce_mode = 2;
+    Native.setInt('announce_mode', 2).catch(quiet);
+  }
   loaded = true;
   emit();
 }

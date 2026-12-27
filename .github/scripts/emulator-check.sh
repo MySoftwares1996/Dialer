@@ -121,6 +121,19 @@ sleep 6
 shot ringing_other_app
 adb emu gsm cancel 5557654321
 sleep 4
+# With "Display over other apps" allowed: the incoming pop-up over another app, then the call pill after answering.
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
+adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1
+sleep 4
+adb emu gsm call 5557654321
+sleep 6
+shot popup
+adb shell input keyevent KEYCODE_CALL
+sleep 5
+shot pill
+adb emu gsm cancel 5557654321
+sleep 4
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW deny
 # A saved contact calling (name instead of a number).
 adb emu gsm call +918466086082
 sleep 6

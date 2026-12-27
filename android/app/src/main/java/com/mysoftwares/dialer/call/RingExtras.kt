@@ -31,7 +31,27 @@ object RingExtras {
         }
     }
 
+    private var answerScheduled = false
+    private val answerNow = Runnable {
+        answerScheduled = false
+        if (CallManager.ui.value?.state == android.telecom.Call.STATE_RINGING) CallManager.answer()
+    }
+
+    /** Answers by itself after a few seconds, only with headphones / Bluetooth connected (Settings → Calls → Auto-answer). */
+    private fun updateAutoAnswer(ctx: Context, ringing: Boolean) {
+        val secs = com.mysoftwares.dialer.data.CallPrefs.autoAnswerSeconds(ctx)
+        val want = ringing && CallExtrasLogic.shouldAutoAnswer(secs, Headphones.connected(ctx))
+        if (want && !answerScheduled) {
+            answerScheduled = true
+            handler.postDelayed(answerNow, secs * 1000L)
+        } else if (!want && answerScheduled) {
+            answerScheduled = false
+            handler.removeCallbacks(answerNow)
+        }
+    }
+
     fun update(ctx: Context, ringing: Boolean) {
+        updateAutoAnswer(ctx, ringing)
         if (ringing && AppPrefs.flashOnRing(ctx)) startFlash(ctx) else stopFlash()
         if (ringing && AppPrefs.flipToSilence(ctx)) startFlip(ctx) else stopFlip()
     }

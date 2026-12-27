@@ -466,6 +466,13 @@ class DialerModule(private val rc: ReactApplicationContext) : ReactContextBaseJa
         share(fileUri(f), "text/csv"); true
     }
 
+    /** Whether Dialer may draw the call pill and pop-up over other apps. */
+    @ReactMethod fun overlayAllowed(promise: Promise) = sync(promise) { Settings.canDrawOverlays(rc) }
+    /** Opens the "Display over other apps" screen for Dialer. */
+    @ReactMethod fun requestOverlay(promise: Promise) = sync(promise) {
+        start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${rc.packageName}")))
+        true
+    }
     @ReactMethod fun openSoundSettings(promise: Promise) = sync(promise) { start(Intent(Settings.ACTION_SOUND_SETTINGS)); true }
     /** Opens one of a fixed set of system screens that affect call quality. */
     @ReactMethod fun openSystemScreen(kind: String, promise: Promise) = sync(promise) {

@@ -8,18 +8,19 @@ import {LIGHT} from '../theme';
 import {toast} from '../toast';
 import {isBlankNumber} from '../logic/dial';
 import {describeNumber} from '../logic/number';
+import {parseReplies} from '../logic/replies';
 import {useSpamFlags} from '../spamFlags';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
 import {ActionSheet, Glass, Grad, RoundBtn, Sheet, useLoop} from '../components/ui';
 import {ON, INK, DIM, Caller, Capsule, capText, useSize, endCall} from './shared';
 
-const QUICK_REPLIES = ["Can't talk now. I'll call you back.", "I'm on my way.", "I'm in a meeting.", 'Call me later?'];
 
 export function Ringing({ui}: {ui: CallUi}) {
   const size = useSize() + 4;
   // Settings > Calls > Incoming call screen: slide to answer (default) or two big buttons.
   const slide = usePrefs().get('call_style') === 0;
+  const replies = parseReplies(usePrefs().get('quick_replies'));
   const [reply, setReply] = useState(false);
   const [remind, setRemind] = useState(false);
   const [custom, setCustom] = useState('');
@@ -100,7 +101,7 @@ export function Ringing({ui}: {ui: CallUi}) {
         ]}
       />
       <Sheet visible={reply} onClose={() => setReply(false)} title="Reply with message">
-        {QUICK_REPLIES.map(q => (
+        {replies.map(q => (
           <Tap key={q} onPress={() => { setReply(false); send(q); }} accessibilityRole="button" scaleTo={0.98} style={{marginBottom: 8}}>
             <Glass radius={18} style={{paddingHorizontal: 16, paddingVertical: 14}}>
               <Text style={{color: LIGHT.text, fontSize: 16}}>{q}</Text>

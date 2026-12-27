@@ -91,3 +91,14 @@ object AppPrefs {
     /** A morning notification listing missed calls you have not returned. */
     fun missedDigest(ctx: Context) = p(ctx).getBoolean("missed_digest", true)
 }
+
+/** Call pill, pop-up and alert settings. */
+object CallPrefs {
+    private fun p(ctx: android.content.Context) = ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+    fun pill(ctx: android.content.Context) = p(ctx).getBoolean("call_pill", true)
+    fun popup(ctx: android.content.Context) = p(ctx).getBoolean("incoming_popup", true)
+    fun announceMode(ctx: android.content.Context) = p(ctx).getInt("announce_mode", 0)
+    fun autoAnswerSeconds(ctx: android.content.Context) = p(ctx).getInt("auto_answer", 0)
+    fun quickReplies(ctx: android.content.Context): List<String> =
+        com.mysoftwares.dialer.call.CallExtrasLogic.parseReplies(p(ctx).getString("quick_replies", null))
+}

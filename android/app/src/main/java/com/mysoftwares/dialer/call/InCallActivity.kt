@@ -3,7 +3,6 @@ package com.mysoftwares.dialer.call
 import android.content.Intent
 import android.os.Bundle
 import android.os.PowerManager
-import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.view.WindowManager
 import com.mysoftwares.dialer.data.AppPrefs
@@ -37,8 +36,6 @@ class InCallActivity : ReactActivity() {
     }
 
     private var proximity: PowerManager.WakeLock? = null
-    private var tts: TextToSpeech? = null
-    private var spokenFor: String? = null
 
     override fun getMainComponentName(): String = "InCall"
 
@@ -52,7 +49,7 @@ class InCallActivity : ReactActivity() {
         open = java.lang.ref.WeakReference(this)
         handleAnswer(intent)
         if (AppPrefs.keepScreenOn(this)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        lifecycleScope.launch { CallManager.ui.collect { updateProximity(); maybeSpeak(it) } }
+        lifecycleScope.launch { CallManager.ui.collect { updateProximity() } }
         lifecycleScope.launch { CallManager.audio.collect { updateProximity() } }
     }
 
@@ -88,24 +85,6 @@ class InCallActivity : ReactActivity() {
         } else if (!want) releaseProximity()
     }
 
-    /** Accessibility: read the caller's name aloud once while the phone rings. */
-    private fun maybeSpeak(ui: CallUi?) {
-        if (ui == null || ui.state != Call.STATE_RINGING) {
-            tts?.stop()
-            return
-        }
-        if (!AppPrefs.speakCaller(this)) return
-        val who = ui.name ?: return
-        if (spokenFor == who) return
-        spokenFor = who
-        val text = "Call from $who"
-        val existing = tts
-        if (existing != null) existing.speak(text, TextToSpeech.QUEUE_FLUSH, null, "caller")
-        else tts = TextToSpeech(applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "caller")
-        }
-    }
-
     private fun releaseProximity() {
         if (proximity != null) Log.d("DialerCall", "proximity lock off")
         proximity?.takeIf { it.isHeld }?.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)
@@ -114,8 +93,6 @@ class InCallActivity : ReactActivity() {
 
     override fun onDestroy() {
         releaseProximity()
-        tts?.shutdown()
-        tts = null
         if (open?.get() === this) open = null
         super.onDestroy()
     }

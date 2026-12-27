@@ -137,6 +137,9 @@ export const Native = {
   deleteCallLog: (ids: number[]) => yes(N.deleteCallLog(JSON.stringify(ids))),
   shareText: (t: string) => N.shareText(t) as Promise<boolean>,
   shareCsv: (csv: string) => N.shareCsv(csv) as Promise<boolean>,
+  /** Whether Dialer may draw the call pill and pop-up over other apps. */
+  overlayAllowed: () => N.overlayAllowed() as Promise<boolean>,
+  requestOverlay: () => N.requestOverlay() as Promise<boolean>,
   openSoundSettings: () => N.openSoundSettings() as Promise<boolean>,
   openSystemScreen: (kind: 'mobile' | 'bluetooth' | 'sound' | 'wireless') => N.openSystemScreen(kind) as Promise<boolean>,
   openAppSettings: () => N.openAppSettings() as Promise<boolean>,
