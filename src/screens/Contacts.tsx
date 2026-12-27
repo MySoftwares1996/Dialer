@@ -40,7 +40,8 @@ export function ContactsScreen() {
   const {items, offsets, letters} = useMemo(() => {
     const q = deferred.trim();
     const digits = digitsOnly(q).replace(/\D/g, '');
-    const list = q ? people.filter(p => p.name.toLowerCase().includes(q.toLowerCase()) || (digits.length > 0 && p.numbers.some(n => digitsOnly(n).includes(digits)))) : people;
+    const ql = q.toLowerCase();
+    const list = q ? people.filter(p => p.name.toLowerCase().includes(ql) || (digits.length > 0 && p.numbers.some(n => digitsOnly(n).includes(digits)))) : people;
     // "#" (names that don't start with A–Z) goes last, like iOS.
     const sorted = q ? list : [...list.filter(p => letterOf(p.name) !== '#'), ...list.filter(p => letterOf(p.name) === '#')];
     const out: Item[] = [];

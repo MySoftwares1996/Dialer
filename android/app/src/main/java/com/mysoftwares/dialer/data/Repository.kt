@@ -119,7 +119,8 @@ object Repository {
                 }
             }
         }
-        out.distinctBy { it.name to it.number.filter(Char::isDigit) }
+        // Only repeats inside one contact are dropped: two separate contacts with the same name and number are real duplicates the cleaner must see.
+        out.distinctBy { Triple(it.contactId, it.name, it.number.filter(Char::isDigit)) }
     }
 
     /** Resolve a display name for a number; null when unknown or permission is missing. */

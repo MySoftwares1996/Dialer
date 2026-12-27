@@ -73,9 +73,10 @@ export function RecentsScreen() {
     const q = deferred.trim();
     if (!q) return base;
     const digits = digitsOnly(q).replace(/\D/g, '');
+    const ql = q.toLowerCase();
     return base.filter(g => {
       const who = resolve(g.latest, index);
-      return who.name?.toLowerCase().includes(q.toLowerCase()) === true || (digits.length > 0 && digitsOnly(g.latest.number).includes(digits));
+      return who.name?.toLowerCase().includes(ql) === true || (digits.length > 0 && digitsOnly(g.latest.number).includes(digits));
     });
   }, [recents, filter, deferred, index, recs]);
 

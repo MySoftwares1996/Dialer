@@ -1,4 +1,4 @@
-import {digitsOnly, sameNumber} from './dial';
+import {digitsOnly, sameNumber, sameNumberKey} from './dial';
 
 export interface ContactEntry {
   id: number;
@@ -30,7 +30,7 @@ export function toPeople(entries: ContactEntry[]): ContactPerson[] {
     const seen = new Set<string>();
     const numbers: string[] = [];
     for (const r of rows) {
-      const key = r.number.replace(/\D/g, '');
+      const key = sameNumberKey(r.number);
       if (!seen.has(key)) {
         seen.add(key);
         numbers.push(r.number);

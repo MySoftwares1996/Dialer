@@ -45,6 +45,7 @@ export function ContactEditor({
   const [ringChanged, setRingChanged] = useState(false);
   const [moreName, setMoreName] = useState(false);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false); // set at once on the first tap, before any await, so a double tap can't save twice
   const [labelFor, setLabelFor] = useState<{key: MultiKey; id: number} | null>(null);
   const [custom, setCustom] = useState<{key: MultiKey; id: number; text: string} | null>(null);
   const [photoMenu, setPhotoMenu] = useState(false);
@@ -115,14 +116,16 @@ export function ContactEditor({
   }, [cancel]);
 
   const save = async () => {
-    if (!form) return;
+    if (!form || saving.current) return;
     const events = form.events.map(e => ({...e, value: e.value.trim() ? normalizeEventDate(e.value) ?? '\u0000' : ''}));
     const bad = events.findIndex(e => e.value === '\u0000');
     if (bad >= 0) {
       setError(`Use a date like 21/05/1990 (or 21/05 without a year) for "${typeName('events', form.events[bad].type, form.events[bad].label)}".`);
       return;
     }
+    saving.current = true;
     if (!(await canWrite())) {
+      saving.current = false;
       toast('Allow contacts access to save contacts.');
       return;
     }
@@ -136,6 +139,7 @@ export function ContactEditor({
     } catch (e) {
       setError(`Couldn't save the contact. ${e instanceof Error ? e.message : ''}`.trim());
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };

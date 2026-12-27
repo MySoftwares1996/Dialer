@@ -1,8 +1,13 @@
 import {CallEntry, typeLabel} from './recents';
 
-function field(s: string): string {
-  // Neutralise spreadsheet formula injection ("=", "@") for text columns, then quote when needed.
-  const safe = s.length > 0 && '=@\t\r'.includes(s[0]) ? `'${s}` : s;
+const PHONE_LIKE = /^\+?[\d\s().*#-]*$/;
+
+/** Text that a spreadsheet could run as a formula: starts with = + - @ tab or return. */
+const risky = (s: string) => s.length > 0 && '=+-@\t\r'.includes(s[0]);
+
+function field(s: string, phone = false): string {
+  // Neutralise spreadsheet formula injection, then quote when needed. A real phone number may start with "+".
+  const safe = risky(s) && !(phone && PHONE_LIKE.test(s)) ? `'${s}` : s;
   return /[,"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
@@ -17,7 +22,7 @@ function stamp(ms: number): string {
 export function toCsv(calls: CallEntry[], nameOf: (c: CallEntry) => string | null): string {
   const lines = ['Number,Name,Type,Date,Duration (seconds)'];
   for (const c of calls) {
-    lines.push([field(c.number), field(nameOf(c) ?? ''), typeLabel(c.type), stamp(c.date), String(c.durationSec)].join(','));
+    lines.push([field(c.number, true), field(nameOf(c) ?? ''), typeLabel(c.type), stamp(c.date), String(c.durationSec)].join(','));
   }
   return lines.join('\n') + '\n';
 }

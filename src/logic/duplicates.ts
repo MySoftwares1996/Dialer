@@ -25,22 +25,39 @@ export function hasRealName(name: string): boolean {
  * Linked through either, so A~B by number and B~C by name end up in one group. Groups you dismissed are left out.
  */
 export function findDuplicates(people: ContactPerson[], dismissed: ReadonlySet<string> = new Set()): DuplicateGroup[] {
+  // Union-find with full path compression and union by size, so even one huge linked group stays fast.
   const parent = new Map<number, number>();
+  const size = new Map<number, number>();
   const find = (x: number): number => {
     let r = x;
     while (parent.get(r) !== r) r = parent.get(r)!;
-    parent.set(x, r);
+    let c = x;
+    while (c !== r) {
+      const next = parent.get(c)!;
+      parent.set(c, r);
+      c = next;
+    }
     return r;
   };
-  const union = (a: number, b: number) => parent.set(find(a), find(b));
-  people.forEach(p => parent.set(p.contactId, p.contactId));
+  const union = (a: number, b: number) => {
+    let ra = find(a);
+    let rb = find(b);
+    if (ra === rb) return;
+    if (size.get(ra)! < size.get(rb)!) [ra, rb] = [rb, ra];
+    parent.set(rb, ra);
+    size.set(ra, size.get(ra)! + size.get(rb)!);
+  };
+  people.forEach(p => {
+    parent.set(p.contactId, p.contactId);
+    size.set(p.contactId, 1);
+  });
 
   const byNumber = new Map<string, number[]>();
   const byName = new Map<string, number[]>();
   const add = (m: Map<string, number[]>, k: string, id: number) => {
     const list = m.get(k);
     if (list) {
-      if (!list.includes(id)) list.push(id);
+      if (list[list.length - 1] !== id) list.push(id); // a person's rows are added together, so only the last can repeat
     } else m.set(k, [id]);
   };
   for (const p of people) {

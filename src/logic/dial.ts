@@ -41,6 +41,12 @@ export function sameNumber(a: string, b: string): boolean {
   return da.slice(-k) === db.slice(-k);
 }
 
+/** A key that is equal for every way of writing the same number (last 10 digits, same rule as sameNumber). */
+export function sameNumberKey(n: string): string {
+  const d = n.replace(/\D/g, '');
+  return d.length >= 10 ? d.slice(-10) : d;
+}
+
 /** Light-weight display formatting for the most common shapes; anything else is shown as typed. */
 export function formatNumber(n: string): string {
   const s = n.replace(/[\s()-]/g, '');
