@@ -42,6 +42,7 @@ object CallOverlay {
     private var signature = ""
     private var expanded = false
     private var posY = -1
+    private var sigLogged = ""
 
     /** True while the incoming pop-up is on screen, so the notification stays quiet and the call screen isn't also opened. */
     @Volatile var incomingShown = false
@@ -65,6 +66,10 @@ object CallOverlay {
             ui.state == Call.STATE_DISCONNECTED || ui.state == Call.STATE_DISCONNECTING -> 0
             else -> if (pillWanted(ctx)) (if (expanded) 2 else 1) else 0
         }
+        if (ui != null && sigLogged != "${ui.state}|$kind") {
+            sigLogged = "${ui.state}|$kind"
+            com.mysoftwares.dialer.diag.AppLog.log("overlay", "state=${ui.state} kind=$kind allowed=${allowed(ctx)} locked=${locked(ctx)} interactive=${interactive(ctx)} showing=${CallNotifier.screenShowing}")
+        }
         if (kind == 0 || ui == null) {
             expanded = false
             remove(ctx)
@@ -78,6 +83,7 @@ object CallOverlay {
         val shown = runCatching {
             ctx.getSystemService(WindowManager::class.java).addView(v, params(ctx, kind))
         }.isSuccess
+        com.mysoftwares.dialer.diag.AppLog.log("overlay", "addView kind=$kind ok=$shown")
         if (shown) {
             view = v
             signature = sig

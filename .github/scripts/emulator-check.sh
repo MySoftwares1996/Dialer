@@ -133,6 +133,10 @@ sleep 5
 shot pill
 adb emu gsm cancel 5557654321
 sleep 4
+echo "::group::overlay"
+adb logcat -d | grep -E "Dialer.overlay|Dialer.call" | tail -30
+adb shell dumpsys window windows | grep -iE "Window #.*$PKG|TYPE_APPLICATION_OVERLAY|isVisible" | head -10
+echo "::endgroup::"
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW deny
 # A saved contact calling (name instead of a number).
 adb emu gsm call +918466086082
